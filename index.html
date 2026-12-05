@@ -18,6 +18,7 @@
   --bg:#fbfaf8; --panel:#ffffff; --panel2:#f4f1ec; --text:#232323; --muted:#6f6862;
   --accent:#8a5a2b; --accent-soft:#f0e6da; --border:#e4ded5; --on-accent:#fff;
   --ok:#2f6b46; --ok-soft:#e4f0e8; --ko:#9a3230; --ko-soft:#f7e6e4;
+  --mol-o:#b8322c; --mol-n:#2a5ea8; --mol-p:#b0621a; --mol-s:#8f7d08;
   --serif:"Iowan Old Style",Georgia,"Times New Roman",serif;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
@@ -25,6 +26,7 @@ html[data-theme="dark"]{
   --bg:#15161a; --panel:#1c1e23; --panel2:#23262c; --text:#e7e4df; --muted:#9a938b;
   --accent:#d59d61; --accent-soft:#2c2820; --border:#2f333a; --on-accent:#15161a;
   --ok:#6fbb8c; --ok-soft:#1e2c24; --ko:#e0827e; --ko-soft:#2e211f;
+  --mol-o:#f08a83; --mol-n:#8db4ee; --mol-p:#e7a564; --mol-s:#dccb5c;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -115,6 +117,12 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:no
 .md pre{background:var(--panel2);padding:13px 15px;border-radius:8px;overflow-x:auto;margin:0 0 15px}
 .md pre code{background:none;padding:0;font-size:12.5px;line-height:1.5}
 .md hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+/* équations chimiques (bloc ```réaction) */
+.md .rx{margin:2px 0 17px;padding:11px 14px;background:var(--panel2);border-radius:8px;font-family:var(--sans)}
+.md .rx-l{font-size:15px;line-height:1.55;text-align:center;margin:3px 0}
+.md .rx-f{display:inline-block;padding:0 .3em;color:var(--accent);font-weight:600}
+.md .rx-t{white-space:nowrap}
+.md .rx-n{font-size:12.5px;line-height:1.5;color:var(--muted);text-align:center;margin-top:6px}
 .md table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:13.5px;margin:0 0 18px}
 .md th{text-align:left;padding:7px 9px;border-bottom:2px solid var(--border);font-size:11px;
   text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
@@ -205,6 +213,22 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:no
 .gl-sch .lbl{margin-bottom:6px}
 .gl-sch figure.fig{margin:0}
 .gl-sch svg text.gl-hit{fill:var(--accent)!important;font-weight:700}
+/* molécule (formule topologique) dans une définition du glossaire */
+.gl-mol{margin:16px 0 0;padding:12px 10px 10px;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+.gl-mol .lbl{margin-bottom:8px;font-family:var(--sans)}
+.gl-mol .lbl b{font-weight:600;color:var(--text);margin-left:4px;text-transform:none;letter-spacing:0}
+.gl-mol svg.mol{display:block;margin:0 auto;width:100%;height:auto}
+.gl-mol .cap{font-family:var(--sans);font-size:12.5px;line-height:1.5;color:var(--muted);margin-top:8px}
+.mol .ms{fill:none;stroke-width:1.6px;stroke-linecap:round;stroke-linejoin:round}
+.mol .mf{stroke:none}
+.mol .mol-c.ms{stroke:var(--text)} .mol .mol-c.mf{fill:var(--text)}
+.mol .mol-o.ms{stroke:var(--mol-o)} .mol .mol-o.mf{fill:var(--mol-o)}
+.mol .mol-n.ms{stroke:var(--mol-n)} .mol .mol-n.mf{fill:var(--mol-n)}
+.mol .mol-p.ms{stroke:var(--mol-p)} .mol .mol-p.mf{fill:var(--mol-p)}
+.mol .mol-s.ms{stroke:var(--mol-s)} .mol .mol-s.mf{fill:var(--mol-s)}
+.mol .mol-hx{fill:var(--panel2);stroke:var(--text);stroke-width:1.3px}
+.mol .mol-hxa{fill:var(--accent-soft);stroke:var(--accent)}
+.mol .mol-t{font-family:var(--sans);font-size:12px;fill:var(--muted)}
 /* ---------- glossaire : infobulles ---------- */
 .gl{border-bottom:1px dotted var(--accent);cursor:help;position:relative}
 .gl:hover{background:var(--accent-soft)}
@@ -458,9 +482,30 @@ function md2html(md){
       o.push(b.join('\n')); continue;
     }
     if(/^```/.test(l)){
+      const lang = l.replace(/^```\s*/,'').trim();
       let b=[]; i++;
       while(i<L.length && !/^```/.test(L[i])){ b.push(L[i]); i++; }
-      i++; o.push('<pre><code>'+esc(b.join('\n'))+'</code></pre>'); continue;
+      i++;
+      /* ```réaction : une équation par ligne ; une ligne qui commence par « où » ou « — »
+         est une note sous les équations (formules, conditions). */
+      if(/^r[ée]action/.test(lang)){
+        o.push('<div class="rx">'+b.filter(x=>x.trim()).map(x=>{
+          x = x.trim();
+          /* une formule semi-développée (CH₃–CO–COO⁻) ne se coupe pas */
+          const tient = h => h.replace(/[^\s<>;,]*–[^\s<>;,]*/g, m=>'<span class="rx-t">'+m+'</span>');
+          if(/^(où|—)\s/.test(x)) return '<div class="rx-n">'+tient(inline(x.replace(/^—\s*/,'')))+'</div>';
+          /* une espèce, coefficient compris, ne se coupe pas : la ligne ne passe à la suivante
+             qu'autour d'un « + » ou d'une flèche */
+          return '<div class="rx-l">'+x.split(/(\s(?:→|⇌|⟶|\+)\s)/).map(t=>{
+            const f = t.trim();
+            if(/^(→|⇌|⟶)$/.test(f)) return ' <span class="rx-f">'+f+'</span> ';
+            if(f==='+') return ' + ';
+            return '<span class="rx-t">'+inline(t)+'</span>';
+          }).join('')+'</div>';
+        }).join('')+'</div>');
+        continue;
+      }
+      o.push('<pre><code>'+esc(b.join('\n'))+'</code></pre>'); continue;
     }
     if(/^\s*$/.test(l)){ i++; continue; }
     let m = l.match(/^(#{1,6})\s+(.*)$/);
@@ -580,12 +625,22 @@ function glossaireModal(terme){
   openModal('<h3 style="margin:0 0 4px;font-family:var(--serif);font-size:21px">'+esc(g.terme)+'</h3>'+
     (g.en?'<p style="margin:0 0 12px;color:var(--muted);font-style:italic">'+esc(g.en)+'</p>':'')+
     (g.visuel ? anatHtml(g.visuel) : '')+
-    '<div class="md" style="font-size:15.5px">'+md2html(g.def)+(g.schema ? schemaHtml(g) : '')+'</div>'+
+    '<div class="md" style="font-size:15.5px">'+md2html(g.def)+(g.molecule ? moleculeHtml(g.molecule) : '')+(g.schema ? schemaHtml(g) : '')+'</div>'+
     '<p class="noprint" style="margin:16px 0 0;font-size:12.5px;color:var(--muted)">'+
     'Définition canonique du glossaire. '+
     (carte ? '<a href="#" onclick="closeModal();go(\'muscles\',this.dataset.t);return false" data-t="'+esc(g.terme)+'">Carte des muscles</a> · ' : '')+
     '<a href="#" data-doc="glossaire">Ouvrir le glossaire complet</a></p>');
   if(g.visuel) anatCadre($('#modalbox'), false);
+}
+
+/* Formule topologique d'une molécule (molecules/molecules.json, outils/figures/molecules/). */
+function moleculeHtml(id){
+  const m = (D.molecules||{})[id];
+  if(!m) return '';
+  const vb = (m.svg.match(/viewBox="([^"]+)"/)||[])[1], w = vb ? +vb.split(/\s+/)[2] : 300;
+  return '<div class="gl-mol"><div class="lbl">'+esc(m.nom)+' ·<b>'+esc(m.formule)+'</b></div>'+
+    m.svg.replace('class="mol"','class="mol" style="max-width:'+Math.round(w*1.15)+'px"')+
+    (m.legende ? '<div class="cap">'+esc(m.legende)+'</div>' : '')+'</div>';
 }
 
 /* Schéma de fiche repris dans une définition : le schéma qui montre la notion, avec les
