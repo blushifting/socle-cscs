@@ -276,6 +276,14 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:no
 .grades button small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 
 /* ---------- misc ---------- */
+.cas-q{border-top:1px solid var(--border);margin-top:26px;padding-top:4px}
+.cas-rep{display:block;width:100%;box-sizing:border-box;margin:12px 0 0;padding:12px;font:16px/1.55 var(--sans);
+  color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px;resize:vertical}
+.cas-rep:focus{outline:2px solid var(--accent);outline-offset:1px}
+.cas-aide{margin:6px 0;color:var(--muted)}
+.cas-aide summary{cursor:pointer;color:var(--accent);padding:8px 0;font-size:14px}
+.cas-fin{border-top:1px solid var(--border);margin:28px 0 40px;padding-top:14px}
+.cas-note{color:var(--muted);font-size:13px}
 .empty{color:var(--muted);font-style:italic;padding:26px 0}
 .kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--border);
   border-radius:4px;padding:1px 5px;background:var(--panel2);color:var(--muted)}
@@ -1182,19 +1190,81 @@ function vDoc(id){
   if(id !== 'glossaire') glossify(main.querySelector('.md'));
 }
 
+/* Réponses rédigées : P.cas[id] = {rep:[texte par question], maj, envoi}. Enregistrées à chaque
+   frappe sur l'appareil, incluses dans l'export. La correction se fait en conversation avec
+   Claude : « Copier » prépare un texte complet à coller. */
+function casRep(id){ const c = P.cas && P.cas[id]; return c && c.rep || []; }
+function casFaites(c){ return c.questions.filter((q,i)=>(casRep(c.id)[i]||'').trim()).length; }
+function casTitre(c){ return c.titre.replace(/^CAS-\d+\s*—\s*/,''); }
+function casTag(c){
+  const n = casFaites(c), e = P.cas && P.cas[c.id], manque = c.prereq.filter(f=>byId(D.fiches,f) && !finie(f));
+  let h = '<span class="tag">'+esc(c.id)+'</span>';
+  if(c.duree) h += '<span class="tag">'+esc(c.duree)+'</span>';
+  if(e && e.envoi) h += '<span class="tag v">copié le '+e.envoi+'</span>';
+  else if(n) h += '<span class="tag r">'+n+' réponse'+(n>1?'s':'')+' sur '+c.questions.length+'</span>';
+  if(manque.length) h += '<span class="tag">à lire avant : '+manque.join(', ')+'</span>';
+  return h;
+}
 function vCas(){
-  if(V.arg){
-    const c = byId(D.cas,V.arg);
-    if(c){ main.innerHTML = '<div class="topbar noprint"><button class="btn" data-go="cas">← Études de cas</button>'+
-      '<div class="grow"></div><button class="btn" onclick="window.print()">Imprimer</button></div>'+mdBlock(c.md); return; }
-  }
-  let h = '<h2 class="page">Études de cas</h2><p class="lede">Format ouvert, avec grille de correction par critères. '+
-    'Le QCM teste la reconnaissance ; le cas teste la production. L\'examen évalue les deux, et à 76 % au-dessus de la restitution.</p>';
+  const c = V.arg && byId(D.cas,V.arg);
+  if(c){ vUnCas(c); return; }
+  let h = '<h2 class="page">Études de cas</h2><p class="lede">Une situation concrète, quelques questions, des réponses rédigées. '+
+    'Elles s\'enregistrent toutes seules. Quand tu as fini, copie-les et colle-les dans une conversation du projet : Claude les corrige.</p>';
   if(!D.cas.length) h += '<p class="empty">Aucune étude de cas.</p>';
-  D.cas.forEach(c=> h += '<button class="item" data-cas="'+c.id+'"><div class="t">'+esc(c.titre)+'</div>'+
-    '<div class="m"><span class="tag">'+esc(c.id)+'</span></div></button>');
+  D.cas.forEach(c=> h += '<button class="item" data-cas="'+c.id+'"><div class="t">'+esc(casTitre(c))+'</div>'+
+    '<div class="m">'+casTag(c)+'</div></button>');
   main.innerHTML = h;
 }
+function vUnCas(c){
+  const rep = casRep(c.id), manque = c.prereq.filter(f=>byId(D.fiches,f) && !finie(f));
+  let h = '<div class="topbar noprint"><button class="btn" data-go="cas">← Études de cas</button>'+
+    '<div class="grow"></div><button class="btn" onclick="window.print()">Imprimer</button></div>'+
+    '<h2 class="page">'+esc(casTitre(c))+'</h2><p>'+casTag(c)+'</p>';
+  if(manque.length) h += mdBlock('> Ce cas s\'appuie sur des fiches que tu n\'as pas terminées ('+manque.map(f=>'[['+f+']]').join(' ')+').');
+  h += mdBlock(c.situation);
+  c.questions.forEach((q,i)=>{
+    h += '<section class="cas-q">'+mdBlock('### '+(i+1)+'. '+q.titre+'\n\n'+q.md)+
+      (q.aide ? '<details class="cas-aide"><summary>Coup de pouce</summary>'+mdBlock(q.aide)+'</details>' : '')+
+      '<textarea class="cas-rep" data-i="'+i+'" rows="5" aria-label="Réponse à la question '+(i+1)+'" placeholder="Ta réponse…">'+esc(rep[i]||'')+'</textarea></section>';
+  });
+  h += '<div class="cas-fin noprint"><p id="cas-etat" aria-live="polite"></p>'+
+    '<button class="btn primary" onclick="casCopier()">Copier pour Claude</button> '+
+    (navigator.share ? '<button class="btn" onclick="casPartager()">Partager…</button>' : '')+
+    '<p class="cas-note">Colle ensuite le texte dans une conversation du projet CSCS.</p></div>';
+  main.innerHTML = h;
+  main.querySelectorAll('.md').forEach(m=>glossify(m));
+  main.querySelectorAll('.cas-rep').forEach(t=>{ casTaille(t); t.addEventListener('input',()=>{ casNoter(c.id,+t.dataset.i,t.value); casTaille(t); casEtat(c); }); });
+  casEtat(c);
+}
+function casTaille(t){ const y = window.scrollY; t.style.height='auto'; t.style.height=Math.max(120,t.scrollHeight+4)+'px'; window.scrollTo(0,y); }
+function casNoter(id,i,v){
+  if(!P.cas) P.cas = {};
+  const e = P.cas[id] || (P.cas[id] = {rep:[]});
+  for(let k=0;k<i;k++) if(e.rep[k]==null) e.rep[k]='';
+  e.rep[i] = v; e.maj = today(); delete e.envoi; saveP();
+}
+function casEtat(c){
+  const n = casFaites(c), N = c.questions.length;
+  $('#cas-etat').textContent = !n ? 'Aucune réponse pour l\'instant.' : n+' réponse'+(n>1?'s':'')+' sur '+N+', enregistrée'+(n>1?'s':'')+' sur cet appareil.';
+}
+function casTexte(c){
+  const r = casRep(c.id);
+  return 'Corrige mon étude de cas '+c.titre+'.\n(Projet CSCS, guide : socle/evaluations/cas/guides/guide-'+c.id.toLowerCase()+'.md)\n\n'+
+    c.questions.map((q,i)=>'Question '+(i+1)+'. '+q.titre+'\nMa réponse : '+((r[i]||'').trim()||'(pas de réponse)')).join('\n\n');
+}
+function casEnvoye(c,msg){
+  if(casFaites(c)){ P.cas[c.id].envoi = today(); saveP(); }
+  $('#cas-etat').textContent = msg;
+}
+function casCopier(){
+  const c = byId(D.cas,V.arg), t = casTexte(c), ok = ()=>casEnvoye(c,'Copié. Colle-le dans une conversation du projet CSCS.');
+  const secours = ()=>{ const a = document.createElement('textarea'); a.value = t; a.style.cssText='position:fixed;opacity:0';
+    document.body.appendChild(a); a.select(); let r = false; try{ r = document.execCommand('copy'); }catch(e){} a.remove();
+    if(r) ok(); else $('#cas-etat').textContent = 'La copie a échoué. Essaie « Partager » ou l\'export de la progression.'; };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,secours); else secours();
+}
+function casPartager(){ const c = byId(D.cas,V.arg);
+  navigator.share({title:c.id, text:casTexte(c)}).then(()=>casEnvoye(c,'Partagé.'),()=>{}); }
 
 /* ============================================================ QCM */
 let Q = null;
@@ -2081,7 +2151,7 @@ document.addEventListener('click', e=>{
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape'){ closeModal(); closeZoom(); toggleDrawer(false); return; }
   if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openSearch(); return; }
-  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT') return;
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA') return;
   if(e.key==='/' && !Q && !R){ e.preventDefault(); openSearch(); return; }
   if(Q && !Q.done){
     if(/^[abcABC]$/.test(e.key)){ answer(e.key.toUpperCase()); return; }
