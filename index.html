@@ -83,6 +83,9 @@ p.lede{color:var(--muted);margin:0 0 24px;max-width:70ch}
 .bar{height:7px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
 .bar.ok i{background:var(--ok)}
+.bar.duo{position:relative}
+.bar.duo i{position:absolute;left:0;top:0}
+.bar.duo i.lu{opacity:.3}
 
 table.t{width:100%;border-collapse:collapse;font-size:13.5px}
 table.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.7px;
@@ -905,16 +908,23 @@ function closeZoom(fromPop){
 }
 
 /* ============================================================ calculs */
+/* Avancement réel, et non fiches écrites : part du bloc lue, et part acquise (questions
+   acquises de chaque fiche lue), rapportées au nombre de fiches prévues dans le bloc. */
 function blocStats(b){
-  const f = D.fiches.filter(x=>x.bloc===b.id);
-  const val = f.filter(x=>/valid/i.test(x.statut)).length;
-  return {total:f.length, valides:val, prevues:b.fiches_prevues,
-          pct: b.fiches_prevues ? Math.min(100, val/b.fiches_prevues*100) : 0};
+  const f = D.fiches.filter(x=>x.bloc===b.id), lues = f.filter(x=>finie(x.id)), n = b.fiches_prevues;
+  const acq = lues.reduce((t,x)=>t+acquis(x.id),0);
+  return {ecrites:f.length, lues:lues.length, prevues:n,
+          pctLu: n ? Math.min(100, lues.length/n*100) : 0,
+          pct: n ? Math.min(100, acq/n*100) : 0};
+}
+function acquis(fid){
+  const qs = D.qcm.filter(q=>q.fiche===fid);
+  return qs.length ? qs.filter(acquise).length/qs.length : 0;
 }
 function couverture(){
-  let acq=0, tot=0;
-  D.blocs.forEach(b=>{ tot+=b.items; acq += b.items * blocStats(b).pct/100; });
-  return {acq, tot, pct: tot? acq/tot*100 : 0};
+  let acq=0, lu=0, tot=0;
+  D.blocs.forEach(b=>{ const s=blocStats(b); tot+=b.items; acq+=b.items*s.pct/100; lu+=b.items*s.pctLu/100; });
+  return {acq, lu, tot, pct: tot? acq/tot*100 : 0, pctLu: tot? lu/tot*100 : 0};
 }
 /* Réussite d'une fiche : ses QCM réussis à la dernière réponse, sur le nombre de ses QCM.
    C'est l'indicateur de maîtrise affiché partout (liste des fiches, fiche, séance, tableau de bord). */
@@ -940,14 +950,37 @@ function qcmStats(filter){
 }
 /* Questions ouvertes à la révision : les QCM des fiches terminées (et des fiches de leur
    renvoi), les questions de muscles dont la fiche est terminée, plus tout ce qui a déjà été vu. */
+/* Une question suit la révision espacée si l'examen l'interroge (revision) ou si elle a été
+   ratée au moins une fois (2026-12-27) : sans cela, une erreur sur une question réservée à la
+   fin de fiche ne revenait jamais. */
+function ratee(q){ const r = P.qcm[q.id]; return !!(r && r.vus > r.justes); }
+function enRevision(q){ return !!q.revision || ratee(q); }
+function serie(id){ const c = P.cards[id]; return c && c.n || 0; }   // bonnes réponses de suite
+/* Acquise : réussie deux fois de suite, donc retrouvée au moins une fois après la lecture.
+   Une question hors révision, jamais ratée, ne passe qu'une fois : une réussite suffit. */
+function acquise(q){
+  const r = P.qcm[q.id];
+  if(!r || !r.vus || !r.dernierOk) return false;
+  return enRevision(q) ? serie(q.id)>=2 : true;
+}
+/* Contrôle différé (2026-12-27) : rien n'est acquis pour toujours. Une question, même hors
+   révision, à laquelle on n'a plus répondu depuis CONTROLE_JOURS jours est reposée ; ratée, elle
+   n'est plus acquise et rentre dans la révision. */
+const CONTROLE_JOURS = 120;
+function ancienne(x){
+  const d = x.visuel ? (P.cards[x.id]||{}).vu : (P.qcm[x.id]||{}).dernier;
+  return !!d && ecartJours(d, today())>=CONTROLE_JOURS;
+}
+/* Fragile : déjà ratée, et pas encore réussie trois fois de suite depuis. */
+function fragile(q){ return ratee(q) && serie(q.id)<3; }
 function qcmPret(q){ return finie(q.fiche) && ((q.renvoi||'').match(/[A-Z]{3}-\d{3}/g)||[]).every(finie); }
 function cartesOuvertes(){
-  return D.qcm.filter(q=>q.revision && (P.cards[q.id] || qcmPret(q)))
+  return D.qcm.filter(q=>enRevision(q) ? (P.cards[q.id] || ratee(q) || qcmPret(q)) : ancienne(q))
     .concat((D.mus||[]).filter(m=>P.cards[m.id] || finie(m.fiche)));
 }
 function cardsDue(){
   const cur = seanceCourante();
-  return cartesOuvertes().filter(c=>{ const s=P.cards[c.id]; return !s || s.ech<=cur; });
+  return cartesOuvertes().filter(c=>{ const s=P.cards[c.id]; return !s || s.ech<=cur || ancienne(c); });
 }
 
 /* ============================================================ navigation */
@@ -986,48 +1019,68 @@ function renderNav(){
 
 /* ============================================================ vues */
 function vDash(){
-  const c = couverture();
-  const qs = qcmStats();
-  const due = cardsDue().length;
-  const val = D.fiches.filter(f=>/valid/i.test(f.statut)).length;
+  const c = couverture(), qs = qcmStats(), due = cardsDue().length;
+  const nLues = D.fiches.filter(f=>finie(f.id)).length;
   const prevues = D.blocs.reduce((s,b)=>s+b.fiches_prevues,0);
+  const duo = (lu,ok) => '<div class="bar duo"><i class="lu" style="width:'+lu.toFixed(1)+'%"></i><i style="width:'+ok.toFixed(1)+'%"></i></div>';
 
   let h = '<h2 class="page">Tableau de bord</h2>'+
-    '<p class="lede">La couverture est calculée en <strong>items d\'examen</strong>, pas en nombre de fiches : '+
-    'chaque bloc contribue à hauteur de son poids réel au DCO officiel.</p>';
+    '<p class="lede">Ce que vous avez lu et ce que vous savez, en <strong>questions d\'examen</strong> : chaque bloc compte '+
+    'selon son poids à l\'examen. Une question est acquise quand elle est réussie deux fois de suite, '+
+    'la seconde en révision. Elle est reposée au plus tard quatre mois après ; ratée, elle n\'est plus acquise.</p>';
 
   h += '<div class="grid g3">'+
-    stat('Couverture d\'examen', c.acq.toFixed(0)+'<small> / '+c.tot+' items</small>', c.pct)+
-    stat('Fiches validées', val+'<small> / '+prevues+' prévues</small>', prevues?val/prevues*100:0)+
-    stat('Réussite aux QCM', (qs.vus? qs.pct.toFixed(0)+'<small>%</small>' : '—'),
-         qs.pct, qs.vus? qs.vus+' réponses enregistrées':'aucune réponse enregistrée')+
+    '<div class="card"><div class="lbl">Examen acquis</div><div class="stat">'+c.acq.toFixed(0)+'<small> / '+c.tot+' questions</small></div>'+
+      duo(c.pctLu, c.pct)+'<div style="font-size:12px;color:var(--muted);margin-top:6px">'+c.lu.toFixed(0)+' avec les fiches lues, une fois tout acquis</div></div>'+
+    stat('Fiches lues', nLues+'<small> / '+prevues+' prévues</small>', prevues?nLues/prevues*100:0, D.fiches.length+' déjà disponibles')+
+    stat('Réussite aux QCM', (qs.vus? qs.pct.toFixed(0)+'<small> %</small>' : '—'),
+         qs.pct, qs.vus? qs.justes+' bonnes réponses sur '+qs.vus:'aucune réponse enregistrée')+
     '</div>';
 
+  h += '<div class="card"><div class="lbl">Prochaine action</div><div style="margin-top:10px">';
+  if(due>0) h += '<p style="margin:0 0 12px">'+due+' question'+(due>1?'s':'')+' à réviser.</p>'+
+    '<button class="btn primary" data-go="rev">Réviser maintenant</button>';
+  else h += '<p style="margin:0 0 12px">'+(nLues ? 'Rien à réviser à cette séance.' : 'Aucune fiche terminée pour l\'instant.')+'</p>'+
+    '<button class="btn primary" data-go="seance">Ouvrir une fiche</button>';
+  h += '</div></div>';
+
   h += '<div class="card"><div class="lbl">Avancement par bloc</div><div class="tw" style="margin:0"><table class="t"><thead><tr>'+
-    '<th>Bloc</th><th class="hm">Domaines DCO</th><th class="num hm">Items</th><th class="num">Fiches</th>'+
-    '<th style="width:110px">Progression</th></tr></thead><tbody>';
+    '<th>Bloc</th><th class="hm">Domaines DCO</th><th class="num hm">Questions</th><th class="num">Lues</th>'+
+    '<th style="width:110px">Acquis</th></tr></thead><tbody>';
   D.blocs.forEach(b=>{
     const s = blocStats(b);
     h += '<tr><td><strong>'+esc(b.nom)+'</strong></td>'+
       '<td class="hm"><span class="tag">'+esc(b.dco)+'</span></td>'+
       '<td class="num hm">'+b.items+(b.estime?' *':'')+'</td>'+
-      '<td class="num">'+s.valides+' / '+s.prevues+'</td>'+
-      '<td><div class="bar'+(s.pct>=100?' ok':'')+'"><i style="width:'+s.pct.toFixed(0)+'%"></i></div></td></tr>';
+      '<td class="num">'+s.lues+' / '+s.prevues+'</td>'+
+      '<td>'+duo(s.pctLu, s.pct)+'</td></tr>';
   });
   h += '</tbody></table></div><p style="font-size:12px;color:var(--muted);margin:10px 0 0">'+
-    '* Nombre d\'items estimé par répartition uniforme des sous-domaines : la NSCA ne publie pas '+
-    'de ventilation sous le niveau du domaine. Voir le curriculum, §1.</p></div>';
+    'Barre claire : lu. Barre pleine : acquis.<span class="hm"> * Nombre de questions estimé : la NSCA ne publie '+
+    'pas le détail sous le niveau du domaine.</span></p></div>';
 
-  /* fiches à consolider : celles dont les QCM sont le moins réussis */
-  const fr = D.fiches.map(f=>Object.assign({f}, maitrise(f.id))).filter(x=>x.vus).sort((a,b)=>a.pct-b.pct);
+  /* points fragiles : questions déjà ratées et pas encore réussies trois fois de suite */
+  const fr = D.fiches.map(f=>{ const q = D.qcm.filter(x=>x.fiche===f.id); return {f, n:q.length, k:q.filter(fragile).length}; })
+    .filter(x=>x.k>1).sort((a,b)=>b.k/(b.n+3)-a.k/(a.n+3)).slice(0,8);
   if(fr.length){
-    h += '<div class="card"><div class="lbl">Réussite par fiche</div><p style="font-size:12.5px;color:var(--muted);margin:6px 0 10px">'+
-      'QCM réussis à la dernière réponse. Les fiches les moins réussies en premier : ce sont celles à relire.</p>'+
+    h += '<div class="card"><div class="lbl">Fiches fragiles</div><p style="font-size:12.5px;color:var(--muted);margin:6px 0 10px">'+
+      'Questions déjà ratées et pas encore réussies trois fois de suite. À relire en premier.</p>'+
       '<div class="tw" style="margin:0"><table class="t"><tbody>';
     fr.forEach(x=>{
-      h += '<tr><td><a href="#" data-fiche="'+x.f.id+'">'+esc(x.f.id)+'</a> <span class="hm" style="color:var(--muted)">'+esc(x.f.titre)+'</span></td>'+
-        '<td class="num">'+x.ok+' / '+x.n+'</td>'+
-        '<td style="width:110px"><div class="bar'+(x.ok===x.n?' ok':'')+'"><i style="width:'+x.pct.toFixed(0)+'%"></i></div></td></tr>';
+      h += '<tr><td><a href="#" data-fiche="'+x.f.id+'">'+esc(x.f.titre.split(' : ')[0])+'</a></td>'+
+        '<td class="num">'+x.k+' / '+x.n+'</td>'+
+        '<td style="width:80px"><div class="bar"><i style="width:'+(x.k/x.n*100).toFixed(0)+'%"></i></div></td></tr>';
+    });
+    h += '</tbody></table></div></div>';
+  }
+  const dur = D.qcm.map(q=>({q, r:P.qcm[q.id]})).filter(x=>x.r && x.r.vus-x.r.justes>1 && fragile(x.q))
+    .sort((a,b)=>(b.r.vus-b.r.justes)-(a.r.vus-a.r.justes)).slice(0,10);
+  if(dur.length){
+    h += '<div class="card"><div class="lbl">Questions qui résistent</div><p style="font-size:12.5px;color:var(--muted);margin:6px 0 10px">'+
+      'Ratées au moins deux fois. Un appui ouvre la fiche.</p><div class="tw" style="margin:0"><table class="t"><tbody>';
+    dur.forEach(x=>{
+      h += '<tr><td><a href="#" data-fiche="'+x.q.fiche+'">'+inline(x.q.enonce.replace(/ \?/g,'\u00a0?'))+'</a></td>'+
+        '<td class="num">ratée '+(x.r.vus-x.r.justes)+' fois</td></tr>';
     });
     h += '</tbody></table></div></div>';
   }
@@ -1045,14 +1098,7 @@ function vDash(){
     '76 % de l\'examen réel se situe au-dessus de la simple restitution. Un écart marqué entre '+
     '<em>Recall</em> et <em>Analysis</em> est le signal le plus utile de cette page.</p></div>';
 
-  h += '<div class="card"><div class="lbl">Prochaine action</div><div style="margin-top:10px">';
-  if(due>0) h += '<p style="margin:0 0 12px">'+due+' question'+(due>1?'s':'')+' à réviser.</p>'+
-    '<button class="btn primary" data-go="rev">Réviser maintenant</button>';
-  else if(qs.vus===0) h += '<p style="margin:0 0 12px">Aucun QCM n\'a encore été passé. Le premier lot porte sur les trois fiches du bloc 0.</p>'+
-    '<button class="btn primary" data-go="qcm">Lancer un QCM</button>';
-  else h += '<p style="margin:0 0 12px">Rien d\'urgent. Les fiches restantes du bloc 0 sont à produire — voir le curriculum.</p>'+
-    '<button class="btn" data-go="doc:curriculum">Ouvrir le curriculum</button>';
-  h += '</div></div>';
+  h += '</div>';
 
   if(P.sessions && P.sessions.length){
     h += '<div class="card"><div class="lbl">Historique des sessions de QCM</div><table class="t"><thead><tr>'+
@@ -1060,7 +1106,7 @@ function vDash(){
     P.sessions.slice(-12).reverse().forEach(s=>{
       h += '<tr><td>'+s.date+'</td><td>'+esc(s.scope)+'</td>'+
         '<td class="num">'+s.justes+' / '+s.total+'</td>'+
-        '<td class="num">'+Math.round(s.secs/60)+' min</td></tr>';
+        '<td class="num">'+(s.secs ? Math.max(1,Math.round(s.secs/60))+' min' : '—')+'</td></tr>';
     });
     h += '</tbody></table></div>';
   }
@@ -1287,7 +1333,7 @@ function answer(L){
   r.vus++; if(L===q.reponse) r.justes++;
   r.dernierOk = (L===q.reponse); r.dernier = today();
   P.qcm[q.id] = r;
-  if(q.revision) noter(q.id, L===q.reponse ? 5 : 0);
+  if(enRevision(q)) noter(q.id, L===q.reponse ? 5 : 0);
   saveP();
   renderQ();
 }
@@ -1386,7 +1432,7 @@ function enregistrer(q, ok){
     r.vus++; if(ok) r.justes++; r.dernierOk = ok; r.dernier = today();
     P.qcm[q.id] = r;
   }
-  if(q.visuel || q.revision) noter(q.id, ok ? 5 : 0);
+  if(q.visuel || enRevision(q)) noter(q.id, ok ? 5 : 0);
 }
 /* ---- questions « Quel est ce muscle ? »
    Distracteurs choisis sur la planche : des muscles voisins, pour que la question ne se
@@ -1431,14 +1477,14 @@ function vRev(){
   const due = cardsDue(), ouv = cartesOuvertes();
   const vues = ouv.filter(c=>P.cards[c.id]).length;
   let h = '<h2 class="page">Révision espacée</h2>'+
-    '<p class="lede">Les QCM des fiches terminées que l\'examen interroge reviennent à intervalles croissants, avec les questions '+
+    '<p class="lede">Les QCM des fiches terminées que l\'examen interroge, et tous ceux que vous avez ratés, reviennent à intervalles croissants, avec les questions '+
     '« Quel est ce muscle ? ». Les délais se comptent en séances (un jour où l\'on révise), pas en jours : '+
     'une question ratée revient en fin de session puis à la séance suivante ; une question réussie revient '+
     'de plus en plus loin. L\'ordre des réponses change à chaque passage. La progression est stockée dans ce '+
     'navigateur — utilisez le bouton <em>Exporter</em> pour la sauvegarder.</p>';
   h += '<div class="grid g3">'+
     stat('À réviser à cette séance', due.length+'<small> questions</small>', ouv.length?due.length/ouv.length*100:0)+
-    stat('Ouvertes', ouv.length+'<small> / '+(D.qcm.filter(q=>q.revision).length+(D.mus||[]).length)+'</small>', 0, 'celles des fiches terminées')+
+    stat('Ouvertes', ouv.length+'<small> / '+(D.qcm.filter(enRevision).length+(D.mus||[]).length)+'</small>', 0, 'celles des fiches terminées')+
     stat('Déjà vues', vues+'<small> questions</small>', ouv.length?vues/ouv.length*100:0)+
     '</div>';
   h += '<div class="card">'+
@@ -1499,7 +1545,8 @@ function nextR(){
    (deux passages le même jour comptent pour une seule séance).
    Deux réponses (2026-11-27 : « en cherchant » retiré) :
      0 — pas trouvé : revient en fin de séance, puis à la séance suivante ;
-     5 — trouvé : 2 séances, puis l'intervalle est multiplié par ef (≈ 2,5).
+     5 — trouvé : 4 séances (2 si la question vient d'être ratée), puis l'intervalle est
+         multiplié par ef (≈ 2,5). Premier délai porté de 2 à 4 le 2026-12-27.
    La note 3 reste comprise par planifier() pour l'historique, mais n'est plus proposée.
    Au-delà de 3 séances, l'échéance est étalée de ± 15 % pour que des cartes apprises
    le même jour ne reviennent pas toujours ensemble. */
@@ -1507,9 +1554,10 @@ function seanceCourante(){ const n = P.nSeance||0; return P.jourCartes===today()
 function ouvrirSeanceCartes(){ if(P.jourCartes!==today()){ P.nSeance=(P.nSeance||0)+1; P.jourCartes=today(); } }
 function planifier(s0,g){
   const s = Object.assign({ef:2.5, n:0, iv:0}, s0||{});
+  const premier = s0 ? 2 : 4;
   if(g<3){ s.n=0; s.iv=1; s.ef=Math.max(1.3, s.ef-0.2); }
   else if(g<5){ s.n++; s.iv = s.n===1 ? 1 : Math.max(s.iv+1, Math.round(s.iv*1.4)); s.ef=Math.max(1.3, s.ef-0.05); }
-  else { s.n++; s.iv = s.n===1 ? 2 : Math.max(s.iv+1, Math.round(s.iv*s.ef)); s.ef=Math.min(3, s.ef+0.1); }
+  else { s.n++; s.iv = s.n===1 ? premier : Math.max(s.iv+1, Math.round(s.iv*s.ef)); s.ef=Math.min(3, s.ef+0.1); }
   s.iv = Math.min(s.iv, 60);
   let iv = s.iv;
   if(iv>=3){ const f = Math.max(1, Math.round(iv*0.15)); iv += Math.floor(Math.random()*(2*f+1))-f; }
@@ -1553,7 +1601,7 @@ function migrerCartes(){
 
    Déroulé : échauffement (cartes échues des fiches déjà terminées), lecture
    pause par pause, puis consolidation par les QCM de la fiche lue.         */
-const SE_CIBLE = 220, SE_PLAFOND = 340, SE_MIN = 70, SE_CARTES = 12, SE_MPM = 170;
+const SE_CIBLE = 220, SE_PLAFOND = 340, SE_MIN = 70, SE_CARTES = 20, SE_SEULES = 30, SE_MPM = 170;
 const SE_SKIP = /^(Notions liées|À vérifier)/i;
 
 function mots(s){
@@ -1664,16 +1712,22 @@ function ficheDuJour(){
    - Une part des places (40 %, au moins 2) est réservée aux cartes jamais vues, tirées
      à tour de rôle dans chaque bloc : sans ce quota, les révisions du premier bloc lu
      occupaient toutes les places et les cartes des fiches suivantes n'entraient jamais.
+   - Trois places sur vingt vont aux questions de contrôle : acquises, mais pas revues depuis
+     quatre mois.
    - Le paquet est mélangé, en évitant deux cartes de la même fiche à la suite. */
 function cartesEchauffement(max){
   const cur = seanceCourante(), ouv = cartesOuvertes();
   const ech = x => P.cards[x.id].ech;
-  const vues = melange(ouv.filter(x=>P.cards[x.id] && ech(x)<=cur)).sort((a,b)=>ech(a)-ech(b));
-  const neuves = tourniquet(ouv.filter(x=>!P.cards[x.id]));
+  const echue = x => (x.visuel || enRevision(x)) && P.cards[x.id] && ech(x)<=cur;
+  const vues = melange(ouv.filter(echue)).sort((a,b)=>ech(a)-ech(b));
+  const ctrl = melange(ouv.filter(x=>!echue(x) && ancienne(x)));
+  const neuves = tourniquet(ouv.filter(x=>!P.cards[x.id] && !ancienne(x)));
   let nN = Math.min(neuves.length, Math.max(2, Math.ceil(max*0.4)));
-  const nV = Math.min(vues.length, max-nN);
-  nN = Math.min(neuves.length, max-nV);
-  return espacer(melange(vues.slice(0,nV).concat(neuves.slice(0,nN)))).map(x=>x.id);
+  let nC = Math.min(ctrl.length, Math.ceil(max*0.15));
+  const nV = Math.min(vues.length, max-nN-nC);
+  nN = Math.min(neuves.length, max-nV-nC);
+  nC = Math.min(ctrl.length, max-nV-nN);
+  return espacer(melange(vues.slice(0,nV).concat(neuves.slice(0,nN), ctrl.slice(0,nC)))).map(x=>x.id);
 }
 const ficheDe = c => c.fiche || '';
 /* cartes neuves : une par bloc à tour de rôle, au hasard dans chaque bloc */
@@ -1698,7 +1752,7 @@ function espacer(cs){
 function seRender(){ if(V.view!=='seance') V={view:'seance', arg:null}; render(); window.scrollTo(0,0); }
 function seStart(seules){
   const f = seules ? null : ficheDuJour();
-  const cartes = cartesEchauffement(seules ? 15 : SE_CARTES);
+  const cartes = cartesEchauffement(seules ? SE_SEULES : SE_CARTES);
   if(f){ const l = lect(f.id); if(l.fini && l.pos>=pauses(f).length) l.pos = 0; }
   P.seance = {fiche: f ? f.id : null, phase: cartes.length ? 'cartes' : (f ? 'lecture' : 'fin'),
     cartes, ci:0, perm:null, revues:0, qs:[], qi:0, ans:{}, debut:today(), seules:!!seules};
@@ -1804,7 +1858,7 @@ function seAccueil(){
   h += '<div class="se-stack">'+
     '<button class="big primary" onclick="seStart(false)">Commencer la séance'+
       '<small>'+(cartes ? cartes+' question'+(cartes>1?'s':'')+' d\'échauffement, puis la lecture' : 'Lecture directe')+'</small></button>'+
-    (toutes ? '<button class="big" onclick="seStart(true)">Questions seules<small>'+toutes+' à réviser · pour les jours de grosses charges</small></button>' : '')+
+    (toutes ? '<button class="big" onclick="seStart(true)">Questions seules<small>'+(toutes>SE_SEULES ? SE_SEULES+' questions sur '+toutes+' à réviser' : toutes+' à réviser')+' · sans lecture</small></button>' : '')+
     '</div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">'+
     '<button class="lnk" onclick="seListe(true)">Choisir une autre fiche</button>'+
@@ -1839,7 +1893,7 @@ function seCartes(S){
   while(!q && S.ci<S.cartes.length){ S.ci++; q = itemQ(S.cartes[S.ci]||'', S); }
   if(!q){ S.phase = S.fiche?'lecture':'fin'; saveP(); return S.fiche ? seLecture(S) : seFin(S); }
   if(!S.perm){ S.perm = permDe(q); saveP(); }
-  let h = '<div class="se-head"><span><b>Échauffement</b> · question '+(S.ci+1)+' / '+S.cartes.length+'</span>'+
+  let h = '<div class="se-head"><span><b>'+(S.seules ? 'Révision' : 'Échauffement')+'</b> · question '+(S.ci+1)+' / '+S.cartes.length+'</span>'+
     '<div class="grow"></div><button class="lnk" onclick="seSkipCartes()">Passer →</button></div>'+
     '<div class="prog"><i style="width:'+(S.ci/S.cartes.length*100).toFixed(1)+'%"></i></div>'+
     '<div class="qnum">Fiche '+esc(q.fiche)+' · '+esc(q.niveau)+'</div>';
@@ -1886,17 +1940,21 @@ function seFin(S){
   const f = S.fiche ? byId(D.fiches,S.fiche) : null;
   const justes = S.qs.filter(id=>{ const q=byId(D.qcm,id); return q && S.ans[id]===q.reponse; }).length;
   const repondues = S.qs.filter(id=>S.ans[id]!==undefined).length;
-  const nc = f ? D.qcm.filter(q=>q.fiche===f.id).length : 0;
+  const nc = f ? D.qcm.filter(q=>q.fiche===f.id && enRevision(q)).length : 0;
+  const encore = f ? 0 : cartesEchauffement(999).length;
   let h = '<div class="se-hero"><div class="k">Séance terminée</div>'+
     (f ? '<h3>'+esc(f.titre)+'</h3>' : '<h3>Révision</h3>')+
-    '<p>'+[S.revues ? 'échauffement : '+(S.revJustes||0)+' / '+S.revues : '',
+    '<p>'+[S.revues ? (S.seules ? 'réussies : ' : 'échauffement : ')+(S.revJustes||0)+' / '+S.revues : '',
            repondues ? 'QCM : '+justes+' / '+repondues : '',
-           f && nc ? 'ses '+nc+' QCM reviendront dans l\'échauffement des prochaines séances' : '']
+           f && nc ? nc+' de ses questions reviendront en révision' : '',
+           encore ? 'encore '+encore+' à réviser' : '']
       .filter(Boolean).join(' · ')+'</p></div>';
   const errs = S.qs.filter(id=>S.ans[id]!==undefined && S.ans[id]!==byId(D.qcm,id).reponse);
   if(errs.length) h += '<p style="font-size:14px;color:var(--muted);margin:0 0 14px">'+errs.length+' erreur'+
     (errs.length>1?'s':'')+' : '+(errs.length>1?'elles reviendront':'elle reviendra')+' dès la prochaine séance.</p>';
-  h += '<div class="se-stack"><button class="big primary" onclick="seStop()">Préparer la fiche suivante</button>'+
+  h += '<div class="se-stack">'+
+    (encore ? '<button class="big primary" onclick="seStart(true)">Continuer les questions<small>'+Math.min(SE_SEULES,encore)+' de plus</small></button>' : '')+
+    '<button class="big'+(encore ? '' : ' primary')+'" onclick="seStop()">'+(f ? 'Préparer la fiche suivante' : 'Retour à l\'accueil')+'</button>'+
     (f ? '<button class="big" data-fiche="'+f.id+'">Relire la fiche en entier</button>' : '')+'</div>';
   return h;
 }
