@@ -3,8 +3,9 @@
    s'ouvre instantanément et sans réseau ; une nouvelle version de data.js
    publiée sur le site est récupérée en tâche de fond et s'affiche à
    l'ouverture suivante. Changer VERSION force le renouvellement complet. */
-const VERSION = 'socle-v9';
+const VERSION = 'socle-v10';
 const FICHIERS = ['./', 'index.html', 'data.js', 'vue3d.js', 'anatomie3d.js', 'manifest.webmanifest',
+  'polices/archivo-extra.woff2', 'polices/archivo-latin-ext.woff2', 'polices/archivo-latin.woff2', 'polices/figtree-latin.woff2', 'polices/figtree-latin-ext.woff2', 'polices/source-serif-4-extra-italique.woff2', 'polices/source-serif-4-extra.woff2', 'polices/source-serif-4-greek-italique.woff2', 'polices/source-serif-4-greek.woff2', 'polices/source-serif-4-latin-ext-italique.woff2', 'polices/source-serif-4-latin-ext.woff2', 'polices/source-serif-4-latin-italique.woff2', 'polices/source-serif-4-latin.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
