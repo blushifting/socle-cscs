@@ -177,6 +177,56 @@ table.t td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:no
 .fig .hd{fill:var(--muted)}
 .fig .hd-a{fill:var(--accent)}
 
+/* ---------- schémas v2 ---------- */
+:root{--pk3:#f0e2d2;--pk3s:#a58d78;--pk:#e9dccd;--pk-l:#fffaf2;--pk-c:#7d6a59;--pk2:#d9cabb;
+--mu:#c4625a;--mu-l:#e89a8f;--mu-c:#8a332e;--mu-f:#fbe3dd;
+--bo:#efe6d2;--bo-l:#fffdf6;--bo-c:#8f8066;--ca:#b9cfd6;
+--sr:#c9473f;--sb:#4f74ad;--sr-l:#e88f86;--sb-l:#93b0da;--te:#efe9dc}
+html[data-theme="dark"]{--pk3:#a3978a;--pk3s:#3d3731;--pk:#4a443e;--pk-l:#7a7066;--pk-c:#b7a998;--pk2:#37332f;
+--mu:#b2564f;--mu-l:#dc8d83;--mu-c:#f0b3aa;--mu-f:#4c211e;
+--bo:#b7ab93;--bo-l:#e6dcc6;--bo-c:#332d22;--ca:#7fa0ab;
+--sr:#cf5a51;--sb:#6489c4;--sr-l:#eea199;--sb-l:#a6c0e8;--te:#a39c8c}
+.fig .pk{fill:var(--pk);stroke:none}.fig .pk-l{fill:var(--pk-l);opacity:.2;stroke:none}.fig .pk-c{fill:none;stroke:var(--pk-c);stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round}
+.fig .pf{fill:var(--pk2);stroke:none}.fig .pf-l{fill:var(--pk-l);opacity:.07;stroke:none}.fig .pf-c{fill:none;stroke:var(--pk-c);stroke-width:1;opacity:.65;stroke-linejoin:round}
+.fig .mu{fill:var(--mu);stroke:none}.fig .mu-l{fill:var(--mu-l);opacity:.27;stroke:none}.fig .mu-c{fill:none;stroke:var(--mu-c);stroke-width:1;stroke-linejoin:round}.fig .mu-f{fill:none;stroke:var(--mu-f);stroke-width:.8;opacity:.55;stroke-linecap:round}
+.fig .bo{fill:var(--bo);stroke:none}.fig .bo-l{fill:var(--bo-l);opacity:.4;stroke:none}.fig .bo-c{fill:none;stroke:var(--bo-c);stroke-width:1;stroke-linejoin:round}
+.fig .te{fill:none;stroke:var(--te);stroke-linecap:round}
+.fig svg .l1{font-size:15px;font-weight:650}.fig svg .l2{font-size:13px}.fig svg .l3{font-size:12.5px}
+.fig svg.sq text{font-size:13px;letter-spacing:0}.fig svg.sq .t-s{font-size:12.6px}.fig svg.sq .t-xs{font-size:12.2px;letter-spacing:0}.fig svg.sq .t-lg{font-size:15px}
+.fig svg .n{stroke:var(--muted);stroke:color-mix(in srgb,var(--muted) 55%,var(--panel))}
+.fig .halo{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.fig .rep{stroke:var(--muted);stroke-width:.9;fill:none}
+.fig .num{fill:var(--accent)}.fig svg .numt{font-size:12.5px;font-weight:700;fill:var(--on-accent)}
+.fig .dq{fill:var(--muted);opacity:.16;stroke:var(--muted);stroke-width:1.2}
+.fig .hf{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round}.fig .hf-o{fill:none;stroke:#1d2530;stroke-opacity:.45;stroke-width:5.6;stroke-linecap:round}
+.fig svg.im3 image{image-rendering:auto}
+.b3d{display:inline-flex;align-items:center;gap:7px;margin:10px 0 0;padding:0 16px;min-height:42px;border-radius:10px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font:600 14px var(--sans);cursor:pointer}
+/* fenêtre 3D plein écran */
+#v3{position:fixed;inset:0;z-index:80;background:var(--panel);display:flex;flex-direction:column;font-family:var(--sans);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#v3 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;font-size:16px}
+#v3 .v3-c{position:relative;flex:1;min-height:0;overflow:hidden}
+#v3 canvas,#mu3 canvas{outline:none;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.v3-a{position:absolute;left:0;right:0;bottom:4px;margin:0;text-align:center;font-size:12px;color:var(--muted);pointer-events:none}
+.v3-p{position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--on-accent);border:2px solid var(--panel);display:grid;place-items:center;font:700 13px var(--sans);pointer-events:none}
+#v3 footer{padding:8px 14px 14px;border-top:1px solid var(--border);display:grid;gap:10px;max-height:42vh;overflow:auto}
+.v3-v,.v3-g{display:flex;flex-wrap:wrap;gap:8px}
+#v3 .btn{min-height:42px}
+#v3 .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.v3-g button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 13px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font:500 14px var(--sans);cursor:pointer}
+.v3-g i{width:12px;height:12px;border-radius:50%;flex:none}
+.v3-g button[aria-pressed="false"]{color:var(--muted);background:none}.v3-g button[aria-pressed="false"] i{opacity:.3}
+.v3-l{margin:0;padding-left:22px;font-size:14px;line-height:1.55;columns:2}
+.v3-t{margin:0;font-size:14.5px}
+.v3-r{display:grid;gap:6px;font-size:14px}.v3-r input{width:100%;height:32px;accent-color:var(--accent)}.v3-r output{color:var(--muted)}
+/* carte des muscles en 3D */
+#mu3{position:relative;height:min(62vh,600px);background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:0 0 8px}
+#mu3 .mu3-b{position:absolute;z-index:2;display:flex;gap:6px}
+#mu3 .mu3-v{left:10px;top:10px;flex-direction:column}#mu3 .mu3-c{left:0;right:0;bottom:10px;justify-content:center}
+#mu3 .mu3-z{right:10px;top:10px;flex-direction:column}
+#mu3 button{min-height:40px;min-width:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel);color:var(--text);font:600 13px var(--sans);cursor:pointer}
+#mu3 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#mu3 .mu3-w{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+
 /* ---------- planches anatomiques (modale d'un terme du glossaire) ---------- */
 .anat{display:flex;gap:10px;justify-content:center;margin:2px 0 6px}
 /* la planche est dessinée pour un fond clair : carte claire aussi en thème sombre */
@@ -310,7 +360,8 @@ label.chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:va
   -webkit-overflow-scrolling:touch;padding:calc(56px + env(safe-area-inset-top)) 12px 30px}
 #zoom.on{display:block}
 #zoom figure{margin:0}
-#zoom svg{display:block;width:max(760px,calc(100vw - 24px));height:auto;background:var(--panel);
+#zoom .b3d{display:none}
+#zoom svg{display:block;width:max(760px,calc(100vw - 24px));max-width:min(1100px,190vw);height:auto;background:var(--panel);
   border:1px solid var(--border);border-radius:10px}
 #zoom figcaption{font-size:14px;line-height:1.55;color:var(--muted);margin:12px 2px 0;max-width:70ch}
 #zoom figcaption b{color:var(--text)}
@@ -773,7 +824,13 @@ const MU_REGIONS = [
   ['Jambe', ['gastrocnemien','soleaire','tibial-ant','achille']]
 ];
 /* zones de la planche qui n'ont pas (encore) d'entrée propre dans le glossaire */
-const MU_NOMS = {brachial:'Brachial', obliques:'Obliques de l\'abdomen', 'grand-rond':'Grand rond'};
+const MU_NOMS = {brachial:'Brachial', obliques:'Oblique externe', 'grand-rond':'Grand rond', 'triceps-med':'Triceps, chef médial', 'coraco-brachial':'Coraco-brachial',
+  'avant-bras-ant':'Fléchisseurs du poignet et des doigts', 'avant-bras-post':'Extenseurs du poignet et des doigts', 'avant-bras-prof':'Fléchisseurs profonds des doigts',
+  'petit-pectoral':'Petit pectoral', 'oblique-int':'Oblique interne', transverse:"Transverse de l'abdomen", rhomboides:'Rhomboïdes', 'elevateur-scapula':"Élévateur de l'omoplate",
+  'carre-lombes':'Carré des lombes', 'ilio-psoas':'Ilio-psoas', scm:'Sterno-cléido-mastoïdien', 'petit-fessier':'Petit fessier', tfl:'Tenseur du fascia lata', bandelette:'Bandelette ilio-tibiale',
+  'vaste-int':'Vaste intermédiaire', fibulaires:'Fibulaires', 'ext-orteils':'Extenseurs des orteils', 'flech-orteils':'Tibial postérieur et fléchisseurs des orteils', 'lig-inguinal':'Ligament inguinal',
+  crane:'Crâne', cervicales:'Vertèbres cervicales', thoraciques:'Vertèbres thoraciques', lombaires:'Vertèbres lombaires', disques:'Disques intervertébraux', sternum:'Sternum', sacrum:'Sacrum', cotes:'Côtes',
+  cartilages:'Cartilages des côtes', clavicule:'Clavicule', humerus:'Humérus', radius:'Radius', ulna:'Ulna', main:'Os de la main', bassin:'Os coxal', femur:'Fémur', rotule:'Rotule', tibia:'Tibia', fibula:'Fibula', pied:'Os du pied'};
 const MU_GROUPE = /^(Adducteurs|Coiffe|Extenseurs|Fessiers|Fléchisseurs|Ischio|Quadriceps|Triceps sural|Vastes)/;
 function muEntrees(){
   return GL.filter(g=>g.visuel && g.visuel.planche==='muscles' && !/^(Exercice|Omoplate)/.test(g.terme))
@@ -810,6 +867,67 @@ function cartesMuscles(){
 
 /* ---------------------------------------------------------------- page « Carte des muscles » */
 let MU_VUE = 'face';
+/* 3D : le modèle (anatomie3d.js) et la visionneuse (vue3d.js) ne sont chargés qu'à la première demande */
+let P3D = null;
+const WEBGL = (()=>{ try{ const c=document.createElement('canvas'); return !!c.getContext('webgl'); }catch(e){ return false; } })();
+function charge3D(){
+  return P3D = P3D || ['anatomie3d.js','vue3d.js'].reduce((p,f)=>p.then(()=>new Promise((ok,ko)=>{ const e=document.createElement('script'); e.src=f; e.onload=ok; e.onerror=()=>{ e.remove(); P3D=null; ko(); }; document.head.appendChild(e); })), Promise.resolve());
+}
+window.ignorePop3D = ()=>{ ignorePop = true; };
+function voir3D(id, btn){
+  const t = btn && btn.textContent; if(btn) btn.textContent = 'Chargement…';
+  charge3D().then(()=>ouvrir3D(id)).catch(()=>toast3D()).finally(()=>{ if(btn) btn.textContent = t; });
+}
+function toast3D(){ openModal('<p style="margin:0">Le modèle 3D n\'a pas pu être chargé. Il faut du réseau la première fois ; ensuite il marche hors ligne.</p>'); }
+/* Carte des muscles en 3D : un seul canevas, conservé d'un rendu à l'autre de la page */
+let MU3 = null, MU3_C = 'surface', MU3_SEL = null;
+const MU3_VUE = {'sus-epineux':[160,30], 'sous-scapulaire':[-32,6], dentele:[-62,4], obliques:[-40,4], 'ilio-psoas':[-10,4], adducteurs:[0,4]};
+function muPieces(ids){
+  const P = {}, T = {}; ANAT3D.parts.forEach(p=>T[p.n]=p.t);
+  const prof = ids.some(i=>T[i]!=='mu'), os = ids.length && ids.every(i=>T[i]==='os'||T[i]==='ca');
+  ANAT3D.parts.forEach(p=>{
+    const m = p.t==='mu'||p.t==='mp', sel = ids.includes(p.n);
+    if(sel){ P[p.n] = {c: os ? '#e0a04a' : '#d4574b'}; return; }
+    if(!m){ P[p.n] = {}; return; }
+    if(MU3_C==='os' || (MU3_C==='profond' && p.t==='mu')) return;
+    P[p.n] = !ids.length ? {} : (prof && (p.t==='mu'||os||ids.includes('sous-scapulaire'))) ? {o:.08} : {g:1};
+  });
+  if(ids.includes('sous-scapulaire')) ['cotes','cartilages','sternum'].forEach(n=>P[n]={o:.1});
+  return P;
+}
+function muMonter(ids){
+  const ici = document.getElementById('mu3-ici'); if(!ici) return;
+  if(!MU3){
+    const d = document.createElement('div'); d.id='mu3';
+    d.innerHTML = '<canvas tabindex="0" role="img" aria-label="Corps en 3D, os et muscles"></canvas><div class="mu3-w">Chargement du modèle 3D…</div>'+
+      '<div class="mu3-b mu3-v">'+[['Face',0],['Profil',90],['Dos',180]].map(q=>'<button data-y="'+q[1]+'">'+q[0]+'</button>').join('')+'</div>'+
+      '<div class="mu3-b mu3-z"><button data-z=".72" aria-label="Zoomer">+</button><button data-z="1.38" aria-label="Dézoomer">−</button><button data-tout aria-label="Voir le corps entier">⤢</button></div>'+
+      '<div class="mu3-b mu3-c">'+[['surface','Surface'],['profond','Profonds'],['os','Squelette']].map(q=>'<button data-c="'+q[0]+'">'+q[1]+'</button>').join('')+'</div>';
+    MU3 = {d, v:null, ids:[]};
+    const maj = ()=>{ d.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.c===MU3_C)); if(MU3.v) MU3.v.pieces(muPieces(MU3.ids)); };
+    MU3.maj = maj; MU3.corps = {c:[0,77,0], d:490};
+    d.addEventListener('click', e=>{
+      const b = e.target.closest('button'); if(!b || !MU3.v) return;
+      if(b.dataset.y!==undefined) MU3.v.aller([+b.dataset.y,4], null);
+      else if(b.dataset.z) MU3.v.zoom(+b.dataset.z);
+      else if(b.dataset.c){ MU3_C = b.dataset.c; maj(); }
+      else MU3.v.aller([MU3.v.etat.yaw,4], MU3.corps);
+    });
+    maj();
+  }
+  ici.appendChild(MU3.d);
+  const cle = ids.join('+'), change = cle!==MU3_SEL; MU3_SEL = cle; MU3.ids = ids;
+  charge3D().then(()=>{
+    if(!MU3.v){
+      const w = MU3.d.querySelector('.mu3-w'); if(w) w.remove();
+      MU3.v = vue3d(MU3.d.querySelector('canvas'), {pieces:muPieces([]), cote:'2', vue:[0,4], cadre:MU3.corps, molette:'clic', toucher:n=>{ if(n) muChoisir('zone:'+n, true); }});
+    }
+    MU3.maj(); if(!change) return;
+    if(!ids.length) return;
+    const p = MU3.v.par[ids[0]]; if(MU3.garder){ MU3.garder=false; return; }
+    if(p) MU3.v.aller(MU3_VUE[ids[0]] || [p.y===undefined ? MU3.v.etat.yaw : p.y, 4], ids, false, 1.28);
+  }).catch(()=>{ const w = MU3.d.querySelector('.mu3-w'); if(w) w.textContent='Modèle 3D indisponible : il faut du réseau la première fois.'; });
+}
 function muChoisir(arg, depuisCarte){
   V.arg = arg;
   const g = muSel(arg), pl = (D.planches||{}).muscles;
@@ -818,6 +936,7 @@ function muChoisir(arg, depuisCarte){
     if(!dans(MU_VUE)) MU_VUE = MU_VUE==='face' ? 'dos' : 'face';
   }
   const y = window.scrollY;
+  if(depuisCarte && MU3) MU3.garder = true;   // touché sur le modèle : on ne bouge pas la vue
   render();
   if(depuisCarte) window.scrollTo(0, y);
   else { const m = document.getElementById('mu-carte'); if(m) m.scrollIntoView({block:'start'}); }
@@ -837,7 +956,12 @@ function vMuscles(){
   if(!pl){ main.innerHTML = '<p class="empty">Planche indisponible.</p>'; return; }
   const s = muSel(V.arg), ids = s ? s.ids : [];
   let h = '<h2 class="page">Carte des muscles</h2>'+
-    '<p class="lede">Touchez un muscle sur la carte, ou un nom dans la liste : il s\'allume, avec sa définition et les fiches qui en parlent.</p>';
+    '<p class="lede">Touchez un muscle sur le corps, ou un nom dans la liste : il s\'allume, avec sa définition et les fiches qui en parlent.</p>';
+  if(WEBGL) h += '<div id="mu-carte"><div id="mu3-ici"></div>'+
+    '<div class="mu-nom">'+(s ? '<b>'+esc(s.g ? s.g.terme : s.nom)+'</b> <a href="#" onclick="document.getElementById(\'mu-info\').scrollIntoView({behavior:\'smooth\'});return false">définition ↓</a>'
+      : 'Touchez un muscle · un doigt pour tourner, deux pour zoomer')+'</div>'+
+    '<div class="anat-cr" style="text-align:center">Modèle : BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japon, simplifié</div></div>';
+  else {
   h += '<div id="mu-carte"><div class="mu-tabs">'+['face','dos'].map(k=>
     '<button class="'+(MU_VUE===k?'on':'')+'" onclick="MU_VUE=\''+k+'\';render()">'+ANAT_NOM[k]+'</button>').join('')+'</div>';
   h += '<div class="mu-nom">'+(s ? '<b>'+esc(s.g ? s.g.terme : s.nom)+'</b> <a href="#" onclick="document.getElementById(\'mu-info\').scrollIntoView({behavior:\'smooth\'});return false">définition ↓</a>'
@@ -845,6 +969,7 @@ function vMuscles(){
   h += '<div class="anat mu">'+Object.keys(pl.vues).map(k=>'<div class="anat-v'+(k===MU_VUE?'':' off')+'">'+
     anatSvg(pl,k,ids,true)+'<div class="cap">'+ANAT_NOM[k]+'</div></div>').join('')+'</div>';
   h += '<div class="anat-cr" style="text-align:center">'+esc(pl.credit||'')+'</div></div>';
+  }
   /* fiche du muscle choisi */
   if(s){
     const g = s.g;
@@ -880,6 +1005,7 @@ function vMuscles(){
       '<div class="mu-l"><span class="k">Muscles</span> '+mus.map(btn).join(' ')+'</div></div>';
   });
   main.innerHTML = h;
+  if(WEBGL) muMonter(ids);
 }
 
 /* ============================================================ état */
@@ -896,6 +1022,7 @@ function go(view,arg){
 }
 window.addEventListener('popstate', e=>{
   if(ignorePop){ ignorePop=false; return; }
+  if(window.ouverte3D && ouverte3D()){ fermer3D(true); return; }
   if($('#zoom').classList.contains('on')){ closeZoom(true); return; }
   closeModal(); document.body.classList.remove('drawer');
   const st = e.state;
@@ -2145,11 +2272,13 @@ document.addEventListener('click', e=>{
   if(dc){ e.preventDefault(); closeModal(); go('doc',dc.dataset.doc); return; }
   const gl = e.target.closest('.gl');
   if(gl){ e.preventDefault(); glossaireModal(gl.dataset.t); return; }
+  const b3 = e.target.closest('[data-3d]');
+  if(b3){ e.preventDefault(); voir3D(b3.getAttribute('data-3d'), b3); return; }
   const fg = e.target.closest('.md figure.fig');
   if(fg && !e.target.closest('#zoom')){ openZoom(fg); return; }
 });
 document.addEventListener('keydown', e=>{
-  if(e.key==='Escape'){ closeModal(); closeZoom(); toggleDrawer(false); return; }
+  if(e.key==='Escape'){ if(window.ouverte3D && ouverte3D()){ fermer3D(); return; } closeModal(); closeZoom(); toggleDrawer(false); return; }
   if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openSearch(); return; }
   if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA') return;
   if(e.key==='/' && !Q && !R){ e.preventDefault(); openSearch(); return; }
