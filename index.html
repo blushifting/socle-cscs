@@ -256,7 +256,7 @@ html[data-theme="dark"]{--pk3:#a3978a;--pk3s:#3d3731;--pk:#4a443e;--pk-l:#7a7066
 .mu-l{margin:10px 0 0;line-height:2.1}
 .mu-l .lbl{margin-right:6px}
 .mu-l .k{font-size:12px;color:var(--muted);margin-right:6px}
-.mu-chip{cursor:pointer;font:inherit;font-size:13px}
+.mu-chip{cursor:pointer;border:1px solid var(--border);font:inherit;font-size:13px}
 .mu-chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .mu-f{display:inline-block;margin-right:6px;font-size:13.5px}
 .mu-f.lu{font-weight:600}
@@ -683,14 +683,14 @@ function glossify(root, bloc){
 function glossaireModal(terme){
   const g = GL.find(x=>x.terme===terme);
   if(!g) return;
-  const carte = g.visuel && g.visuel.planche==='muscles';
+  const carte = g.visuel && (g.visuel.planche==='muscles' || WEBGL);
   openModal('<h3 style="margin:0 0 4px;font-family:var(--serif);font-size:21px">'+esc(g.terme)+'</h3>'+
     (g.en?'<p style="margin:0 0 12px;color:var(--muted);font-style:italic">'+esc(g.en)+'</p>':'')+
     (g.visuel ? anatHtml(g.visuel) : '')+
     '<div class="md" style="font-size:15.5px">'+md2html(g.def)+(g.molecule ? moleculeHtml(g.molecule) : '')+(g.schema ? schemaHtml(g) : '')+'</div>'+
     '<p class="noprint" style="margin:16px 0 0;font-size:12.5px;color:var(--muted)">'+
     'Définition canonique du glossaire. '+
-    (carte ? '<a href="#" onclick="closeModal();go(\'muscles\',this.dataset.t);return false" data-t="'+esc(g.terme)+'">Carte des muscles</a> · ' : '')+
+    (carte ? '<a href="#" onclick="closeModal();go(\'muscles\',this.dataset.t);return false" data-t="'+esc(g.terme)+'">'+(g.visuel.planche==='squelette' ? 'Voir sur le squelette' : 'Carte des muscles')+'</a> · ' : '')+
     '<a href="#" data-doc="glossaire">Ouvrir le glossaire complet</a></p>');
   if(g.visuel) anatCadre($('#modalbox'), false);
 }
@@ -815,16 +815,18 @@ function anatBascule(btn){
 /* ---------------------------------------------------------------- muscles : données */
 const esr = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const MU_REGIONS = [
-  ['Épaule et bras', ['deltoide-ant','deltoide-moy','deltoide-post','sus-epineux','sous-epineux','petit-rond','grand-rond',
-    'sous-scapulaire','biceps','brachial','brachio-radial','triceps-long','triceps-lat','omoplate']],
-  ['Tronc', ['pectoral-clav','pectoral-stern','dentele','grand-droit','obliques','trapeze-sup','trapeze-moy','trapeze-inf',
-    'grand-dorsal','erecteurs']],
+  ['Épaule, bras et avant-bras', ['deltoide-ant','deltoide-moy','deltoide-post','sus-epineux','sous-epineux','petit-rond','grand-rond',
+    'sous-scapulaire','biceps','brachial','brachio-radial','triceps-long','triceps-lat','omoplate','triceps-med','coraco-brachial',
+    'avant-bras-ant','avant-bras-post','avant-bras-prof']],
+  ['Cou et tronc', ['pectoral-clav','pectoral-stern','dentele','grand-droit','obliques','trapeze-sup','trapeze-moy','trapeze-inf',
+    'grand-dorsal','erecteurs','scm','petit-pectoral','rhomboides','elevateur-scapula','oblique-int','transverse','carre-lombes']],
   ['Hanche et cuisse', ['grand-fessier','moyen-fessier','adducteurs','gracile','sartorius','droit-femoral','vaste-lat',
-    'vaste-med','biceps-femoral','semi-tendineux','semi-membraneux']],
-  ['Jambe', ['gastrocnemien','soleaire','tibial-ant','achille']]
+    'vaste-med','biceps-femoral','semi-tendineux','semi-membraneux','petit-fessier','ilio-psoas','tfl','bandelette','vaste-int']],
+  ['Jambe', ['gastrocnemien','soleaire','tibial-ant','achille','fibulaires','ext-orteils','flech-orteils']]
 ];
 /* zones de la planche qui n'ont pas (encore) d'entrée propre dans le glossaire */
-const MU_NOMS = {brachial:'Brachial', obliques:'Oblique externe', 'grand-rond':'Grand rond', 'triceps-med':'Triceps, chef médial', 'coraco-brachial':'Coraco-brachial',
+const MU_NOMS = {brachial:'Brachial', 'semi-membraneux':'Semi-membraneux', 'triceps-long':'Triceps, chef long', 'triceps-lat':'Triceps, chef latéral',
+  'trapeze-sup':'Trapèze supérieur', 'trapeze-moy':'Trapèze moyen', adducteurs:'Adducteurs', obliques:'Oblique externe', 'grand-rond':'Grand rond', 'triceps-med':'Triceps, chef médial', 'coraco-brachial':'Coraco-brachial',
   'avant-bras-ant':'Fléchisseurs du poignet et des doigts', 'avant-bras-post':'Extenseurs du poignet et des doigts', 'avant-bras-prof':'Fléchisseurs profonds des doigts',
   'petit-pectoral':'Petit pectoral', 'oblique-int':'Oblique interne', transverse:"Transverse de l'abdomen", rhomboides:'Rhomboïdes', 'elevateur-scapula':"Élévateur de l'omoplate",
   'carre-lombes':'Carré des lombes', 'ilio-psoas':'Ilio-psoas', scm:'Sterno-cléido-mastoïdien', 'petit-fessier':'Petit fessier', tfl:'Tenseur du fascia lata', bandelette:'Bandelette ilio-tibiale',
@@ -832,13 +834,23 @@ const MU_NOMS = {brachial:'Brachial', obliques:'Oblique externe', 'grand-rond':'
   crane:'Crâne', cervicales:'Vertèbres cervicales', thoraciques:'Vertèbres thoraciques', lombaires:'Vertèbres lombaires', disques:'Disques intervertébraux', sternum:'Sternum', sacrum:'Sacrum', cotes:'Côtes',
   cartilages:'Cartilages des côtes', clavicule:'Clavicule', humerus:'Humérus', radius:'Radius', ulna:'Ulna', main:'Os de la main', bassin:'Os coxal', femur:'Fémur', rotule:'Rotule', tibia:'Tibia', fibula:'Fibula', pied:'Os du pied'};
 const MU_GROUPE = /^(Adducteurs|Coiffe|Extenseurs|Fessiers|Fléchisseurs|Ischio|Quadriceps|Triceps sural|Vastes)/;
+/* « modele » : muscles présents seulement sur le modèle 3D, donc sans question « Quel est ce muscle ? » */
 function muEntrees(){
-  return GL.filter(g=>g.visuel && g.visuel.planche==='muscles' && !/^(Exercice|Omoplate)/.test(g.terme))
+  return GL.filter(g=>g.visuel && (g.visuel.planche==='muscles' || (WEBGL && g.visuel.planche==='modele')) && !/^(Exercice|Omoplate)/.test(g.terme))
     .sort((a,b)=>a.terme.localeCompare(b.terme,'fr'));
+}
+/* os du modèle 3D : entrées « (visuel : squelette#…) » du glossaire ; l'omoplate est aussi sur la planche 2D */
+const OS_REGIONS = [
+  ['Tête et tronc', ['crane','cervicales','thoraciques','lombaires','disques','cotes','cartilages','sternum']],
+  ['Épaule, bras et main', ['clavicule','omoplate','humerus','radius','ulna','main']],
+  ['Bassin, jambe et pied', ['sacrum','bassin','lig-inguinal','femur','rotule','tibia','fibula','pied']]
+];
+function osEntrees(){
+  return GL.filter(g=>g.visuel && (g.visuel.planche==='squelette' || g.terme==='Omoplate'));
 }
 function muRegion(g){ const i = MU_REGIONS.findIndex(r=>r[1].includes(g.visuel.ids[0])); return i<0 ? 0 : i; }
 function muDeZone(id){
-  return muEntrees().filter(g=>g.visuel.ids.includes(id))
+  return muEntrees().concat(osEntrees()).filter(g=>g.visuel.ids.includes(id))
     .sort((a,b)=>a.visuel.ids.length-b.visuel.ids.length)[0] || null;
 }
 /* fiches où le terme (ou une de ses formes) apparaît, dans l'ordre du parcours */
@@ -854,7 +866,7 @@ function fichesAvec(g){
 function cartesMuscles(){
   D.mus = [];
   const vus = new Set();
-  muEntrees().forEach(g=>{
+  muEntrees().filter(g=>g.visuel.planche==='muscles').forEach(g=>{
     if(/^(Fléchisseurs|Extenseurs)/.test(g.terme)) return;
     const cle = g.visuel.ids.slice().sort().join('+');
     if(vus.has(cle)) return; vus.add(cle);
@@ -882,15 +894,23 @@ function toast3D(){ openModal('<p style="margin:0">Le modèle 3D n\'a pas pu êt
 /* Carte des muscles en 3D : un seul canevas, conservé d'un rendu à l'autre de la page */
 let MU3 = null, MU3_C = 'surface', MU3_SEL = null;
 const MU3_VUE = {'sus-epineux':[160,30], 'sous-scapulaire':[-32,6], dentele:[-62,4], obliques:[-40,4], 'ilio-psoas':[-10,4], adducteurs:[0,4]};
+/* couche nécessaire pour voir la sélection : un os demande le squelette, un groupe surtout profond
+   demande les muscles profonds. Les boutons montrent toujours la couche réellement affichée. */
+function muCouche(ids, voulue){
+  if(!ids.length || !window.ANAT3D) return voulue;
+  const T = {}; ANAT3D.parts.forEach(p=>T[p.n]=p.t);
+  if(ids.every(i=>T[i]==='os'||T[i]==='ca')) return 'os';
+  return voulue==='surface' && ids.filter(i=>T[i]==='mp').length*2>=ids.length ? 'profond' : voulue;
+}
 function muPieces(ids){
-  const P = {}, T = {}; ANAT3D.parts.forEach(p=>T[p.n]=p.t);
-  const prof = ids.some(i=>T[i]!=='mu'), os = ids.length && ids.every(i=>T[i]==='os'||T[i]==='ca');
+  const P = {}, T = {}, C = muCouche(ids, MU3_C); ANAT3D.parts.forEach(p=>T[p.n]=p.t);
+  const os = ids.length && ids.every(i=>T[i]==='os'||T[i]==='ca');
   ANAT3D.parts.forEach(p=>{
     const m = p.t==='mu'||p.t==='mp', sel = ids.includes(p.n);
     if(sel){ P[p.n] = {c: os ? '#e0a04a' : '#d4574b'}; return; }
     if(!m){ P[p.n] = {}; return; }
-    if(MU3_C==='os' || (MU3_C==='profond' && p.t==='mu')) return;
-    P[p.n] = !ids.length ? {} : (prof && (p.t==='mu'||os||ids.includes('sous-scapulaire'))) ? {o:.08} : {g:1};
+    if(C==='os' || (C==='profond' && p.t==='mu')) return;
+    P[p.n] = !ids.length ? {} : ids.includes('sous-scapulaire') ? {o:.08} : {g:1};
   });
   if(ids.includes('sous-scapulaire')) ['cotes','cartilages','sternum'].forEach(n=>P[n]={o:.1});
   return P;
@@ -904,13 +924,13 @@ function muMonter(ids){
       '<div class="mu3-b mu3-z"><button data-z=".72" aria-label="Zoomer">+</button><button data-z="1.38" aria-label="Dézoomer">−</button><button data-tout aria-label="Voir le corps entier">⤢</button></div>'+
       '<div class="mu3-b mu3-c">'+[['surface','Surface'],['profond','Profonds'],['os','Squelette']].map(q=>'<button data-c="'+q[0]+'">'+q[1]+'</button>').join('')+'</div>';
     MU3 = {d, v:null, ids:[]};
-    const maj = ()=>{ d.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.c===MU3_C)); if(MU3.v) MU3.v.pieces(muPieces(MU3.ids)); };
-    MU3.maj = maj; MU3.corps = {c:[0,77,0], d:490};
+    const maj = ()=>{ d.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.c===muCouche(MU3.ids, MU3_C))); if(MU3.v) MU3.v.pieces(muPieces(MU3.ids)); };
+    MU3.maj = maj; MU3.corps = {c:[0,72,0], d:520};
     d.addEventListener('click', e=>{
       const b = e.target.closest('button'); if(!b || !MU3.v) return;
       if(b.dataset.y!==undefined) MU3.v.aller([+b.dataset.y,4], null);
       else if(b.dataset.z) MU3.v.zoom(+b.dataset.z);
-      else if(b.dataset.c){ MU3_C = b.dataset.c; maj(); }
+      else if(b.dataset.c){ MU3_C = b.dataset.c; if(muCouche(MU3.ids, MU3_C)!==MU3_C || (MU3_C!=='os' && MU3.ids.includes('sous-scapulaire'))) muChoisir(null, true); else maj(); }
       else MU3.v.aller([MU3.v.etat.yaw,4], MU3.corps);
     });
     maj();
@@ -920,11 +940,17 @@ function muMonter(ids){
   charge3D().then(()=>{
     if(!MU3.v){
       const w = MU3.d.querySelector('.mu3-w'); if(w) w.remove();
-      MU3.v = vue3d(MU3.d.querySelector('canvas'), {pieces:muPieces([]), cote:'2', vue:[0,4], cadre:MU3.corps, molette:'clic', toucher:n=>{ if(n) muChoisir('zone:'+n, true); }});
+      const creer = vue=>{ const cv = MU3.d.querySelector('canvas');
+        MU3.v = vue3d(cv, {pieces:muPieces(MU3.ids), cote:'2', vue, cadre:MU3.corps, molette:'clic',
+          toucher:n=>{ if(n && MU3.ids.join()!==n) muChoisir('zone:'+n, true); else if(MU3.ids.length) muChoisir(null, true); }});
+        /* le téléphone peut reprendre la mémoire graphique en arrière-plan : on repart d'un canevas neuf */
+        cv.addEventListener('webglcontextlost', ()=>{ const y = MU3.v ? MU3.v.etat.yaw : 0, n = cv.cloneNode(false); cv.replaceWith(n); creer([y,4]); }, {once:true});
+      };
+      creer([0,4]);
     }
-    MU3.maj(); if(!change) return;
-    if(!ids.length) return;
-    const p = MU3.v.par[ids[0]]; if(MU3.garder){ MU3.garder=false; return; }
+    MU3.maj(); const garder = MU3.garder; MU3.garder = false;
+    if(!change || !ids.length || garder) return;
+    const p = MU3.v.par[ids[0]];
     if(p) MU3.v.aller(MU3_VUE[ids[0]] || [p.y===undefined ? MU3.v.etat.yaw : p.y, 4], ids, false, 1.28);
   }).catch(()=>{ const w = MU3.d.querySelector('.mu3-w'); if(w) w.textContent='Modèle 3D indisponible : il faut du réseau la première fois.'; });
 }
@@ -956,10 +982,10 @@ function vMuscles(){
   if(!pl){ main.innerHTML = '<p class="empty">Planche indisponible.</p>'; return; }
   const s = muSel(V.arg), ids = s ? s.ids : [];
   let h = '<h2 class="page">Carte des muscles</h2>'+
-    '<p class="lede">Touchez un muscle sur le corps, ou un nom dans la liste : il s\'allume, avec sa définition et les fiches qui en parlent.</p>';
+    '<p class="lede">Touchez un muscle ou un os sur le corps, ou un nom dans la liste : il s\'allume, avec sa définition et les fiches qui en parlent.</p>';
   if(WEBGL) h += '<div id="mu-carte"><div id="mu3-ici"></div>'+
     '<div class="mu-nom">'+(s ? '<b>'+esc(s.g ? s.g.terme : s.nom)+'</b> <a href="#" onclick="document.getElementById(\'mu-info\').scrollIntoView({behavior:\'smooth\'});return false">définition ↓</a>'
-      : 'Touchez un muscle · un doigt pour tourner, deux pour zoomer')+'</div>'+
+      : 'Touchez un muscle ou un os · un doigt pour tourner, deux pour zoomer')+'</div>'+
     '<div class="anat-cr" style="text-align:center">Modèle : BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japon, simplifié</div></div>';
   else {
   h += '<div id="mu-carte"><div class="mu-tabs">'+['face','dos'].map(k=>
@@ -978,10 +1004,12 @@ function vMuscles(){
       h += '<h3>'+esc(g.terme)+'</h3>'+(g.en ? '<p class="en">'+esc(g.en)+'</p>' : '')+
         '<div class="md">'+md2html(g.def)+'</div>';
     } else {
-      h += '<h3>'+esc(s.nom)+'</h3><p class="en">Pas encore d\'entrée à son nom dans le glossaire.</p>';
+      const pa = s.zone && muDeZone(s.zone);   // partie sans entrée propre : la définition du muscle ou du groupe
+      h += '<h3>'+esc(s.nom)+'</h3>'+(pa ? (pa.terme===s.nom ? '' : '<p class="en">Partie de : '+esc(pa.terme)+'</p>')+'<div class="md">'+md2html(pa.def)+'</div>'
+        : '<p class="en">Pas encore d\'entrée à son nom dans le glossaire.</p>');
     }
     const chips = l => l.map(x=>'<button class="tag mu-chip" data-mu="'+esc(x.terme)+'">'+esc(x.terme)+'</button>').join(' ');
-    const set = new Set(s.ids), E = muEntrees().filter(x=>!g || x.terme!==g.terme);
+    const set = new Set(s.ids), E = muEntrees().concat(osEntrees()).filter(x=>!g || x.terme!==g.terme);
     const dans = E.filter(x=>s.ids.every(i=>x.visuel.ids.includes(i)) && x.visuel.ids.length>s.ids.length);
     const comprend = E.filter(x=>x.visuel.ids.every(i=>set.has(i)) && x.visuel.ids.length<s.ids.length);
     if(dans.length) h += '<div class="mu-l"><span class="lbl">Fait partie de</span> '+chips(dans)+'</div>';
@@ -1004,6 +1032,13 @@ function vMuscles(){
       (grp.length ? '<div class="mu-l"><span class="k">Groupes</span> '+grp.map(btn).join(' ')+'</div>' : '')+
       '<div class="mu-l"><span class="k">Muscles</span> '+mus.map(btn).join(' ')+'</div></div>';
   });
+  if(WEBGL){
+    const O = osEntrees(), btn = g => '<button class="tag mu-chip'+(s && s.g && s.g.terme===g.terme?' on':'')+'" data-mu="'+esc(g.terme)+'">'+esc(g.terme)+'</button>';
+    const pos = (r,g)=>r[1].indexOf(g.visuel.ids[0]);
+    h += '<div class="card mu-reg"><div class="lbl">Squelette</div>'+
+      '<div class="mu-l"><span class="k">Ensembles</span> '+O.filter(g=>g.visuel.ids.length>1).map(btn).join(' ')+'</div>'+
+      OS_REGIONS.map(r=>'<div class="mu-l"><span class="k">'+r[0]+'</span> '+O.filter(g=>g.visuel.ids.length===1 && pos(r,g)>=0).sort((a,b)=>pos(r,a)-pos(r,b)).map(btn).join(' ')+'</div>').join('')+'</div>';
+  }
   main.innerHTML = h;
   if(WEBGL) muMonter(ids);
 }
@@ -1290,7 +1325,10 @@ function vFiche(id){
     '<strong>'+m.ok+' / '+m.n+'</strong> <span style="color:var(--muted)">réussis à la dernière réponse · '+
     s.justes+' / '+s.vus+' sur toutes les réponses</span>'+
     '<div class="bar'+(m.ok===m.n?' ok':'')+'" style="margin-top:8px"><i style="width:'+m.pct.toFixed(0)+'%"></i></div></div>';
+  if(estLue(id) || finie(id)) h += '<p class="noprint" style="margin:0 0 14px;font-size:13.5px;color:var(--muted)">'+
+    (finie(id) ? 'Fiche terminée' : 'Fiche lue')+(estLue(id) ? ' le '+P.lues[id] : '')+' · <button class="lnk" onclick="basculerLue(\''+id+'\')">Remettre en non lue</button></p>';
   h += mdBlock(f.md);
+  if(!estLue(id) && !finie(id)) h += '<p class="noprint" style="margin:26px 0"><button class="btn primary" onclick="basculerLue(\''+id+'\')">Marquer comme lue</button></p>';
   if(f.liens.length){
     h += '<div class="card noprint"><div class="lbl">Fiches liées</div><div style="margin-top:8px">'+
       f.liens.map(l=>{ const ex=byId(D.fiches,l);
@@ -1299,10 +1337,24 @@ function vFiche(id){
   }
   main.innerHTML = h;
   glossify(main.querySelector('.md'), blocNum(f.bloc));
-  marquerLue(id);
 }
 
-/* Journal de lecture : sert au déverrouillage du QCM et au tableau de bord. */
+/* Journal de lecture : sert au déverrouillage du QCM. Ouvrir une fiche ne la marque pas : elle est lue
+   quand la séance va au bout, quand on touche « Marquer comme lue » ou « Se tester ». « Remettre en non lue »
+   garde l'ancien état de côté (P.nonLues) : la marquer de nouveau le rétablit. */
+function basculerLue(id){
+  const y = window.scrollY; P.nonLues = P.nonLues || {};
+  if(estLue(id) || finie(id)){
+    P.nonLues[id] = {lue:(P.lues||{})[id], lecture:(P.lecture||{})[id]};
+    if(P.lues) delete P.lues[id];
+    if(P.lecture) delete P.lecture[id];
+  } else {
+    const a = P.nonLues[id]; delete P.nonLues[id];
+    if(a && a.lecture && !lect(id).pos) P.lecture[id] = a.lecture;
+    if(a && a.lue){ P.lues = P.lues||{}; P.lues[id] = a.lue; } else marquerLue(id);
+  }
+  saveP(); render(); window.scrollTo(0, y);
+}
 function marquerLue(id){
   if(!P.lues) P.lues = {};
   if(!P.lues[id]){ P.lues[id] = today(); saveP(); }
@@ -1425,7 +1477,7 @@ function vQcm(){
       (verrou
         ? '<strong>'+dispo+' question'+(dispo>1?'s':'')+'</strong> sur '+D.qcm.length+
           ' — les autres portent sur '+nonLues.length+' fiche'+(nonLues.length>1?'s':'')+
-          ' que vous n\'avez pas encore ouverte'+(nonLues.length>1?'s':'')+' : '
+          ' que vous n\'avez pas encore lue'+(nonLues.length>1?'s':'')+' : '
         : 'Le lot complet est proposé, dont des questions portant sur '+nonLues.length+
           ' fiche'+(nonLues.length>1?'s':'')+' non lue'+(nonLues.length>1?'s':'')+' : ')+
       nonLues.map(f=>'<a class="tag r" href="#" data-fiche="'+f+'">'+f+'</a>').join(' ')+'</p>'+
@@ -1434,7 +1486,7 @@ function vQcm(){
       (D.fiches.some(f=>estLue(f.id))
         ? '<label class="chk" style="display:inline-flex;margin-left:4px"><input type="checkbox" id="tout" '+
           'onchange="toggleVerrou(this)"'+(SANSVERROU?' checked':'')+'> Lever le verrou</label>'
-        : 'Le filtrage s\'activera dès la première fiche ouverte.')+'</p></div>';
+        : 'Le filtrage s\'activera dès la première fiche lue.')+'</p></div>';
   }
   h += '<div class="card"><div class="lbl">Portée</div>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 18px">'+
@@ -1651,7 +1703,7 @@ function muCentre(ids, vue){
 function muscleQ(m){
   const vue = muCentre(m.visuel.ids,'face') ? 'face' : 'dos', c0 = muCentre(m.visuel.ids, vue);
   const recouvre = (a,b) => a.visuel.ids.some(i=>b.visuel.ids.includes(i));
-  const tous = muEntrees().filter(g=>!/^(Fléchisseurs|Extenseurs)/.test(g.terme) && g.terme!==m.terme);
+  const tous = muEntrees().filter(g=>g.visuel.planche==='muscles' && !/^(Fléchisseurs|Extenseurs)/.test(g.terme) && g.terme!==m.terme);
   const cand = mode => tous.filter(g=>!recouvre(g,m) && (mode || MU_GROUPE.test(g.terme)===m.groupe))
     .map(g=>{ const c = muCentre(g.visuel.ids, vue); return {g, d: c&&c0 ? Math.hypot(c[0]-c0[0], c[1]-c0[1]) : null}; })
     .filter(o=>o.d!==null).sort((a,b)=>a.d-b.d);
@@ -2262,7 +2314,7 @@ document.addEventListener('click', e=>{
   const c = e.target.closest('[data-cas]');
   if(c){ e.preventDefault(); go('cas',c.dataset.cas); return; }
   const qf = e.target.closest('[data-qcm]');
-  if(qf){ e.preventDefault(); go('qcm'); setTimeout(()=>{ const sel=$('#scope');
+  if(qf){ e.preventDefault(); if(!finie(qf.dataset.qcm)) marquerLue(qf.dataset.qcm); go('qcm'); setTimeout(()=>{ const sel=$('#scope');
     if(sel){ sel.value='f:'+qf.dataset.qcm; } },0); return; }
   const o = e.target.closest('[data-opt]');
   if(o && Q && !Q.done){ answer(o.dataset.opt); return; }
