@@ -268,6 +268,17 @@ html[data-theme="dark"] .fig svg text.sur{fill:#06202a}
 #mu3 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 #mu3 .mu3-w{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
 
+/* questions sur le modèle 3D */
+#mq3{position:relative;height:min(38vh,380px);background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+#mq3 canvas{outline:none;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#mq3 .mu3-w{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:0 20px}
+#mq3 .mq3-b{position:absolute;z-index:2;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+#mq3 button{min-height:40px;min-width:40px;padding:0 11px;border-radius:10px;border:1px solid var(--border);background:var(--panel);color:var(--text);font:600 13px var(--sans);cursor:pointer}
+#mq3 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.mq3-t{font-family:var(--sans);font-size:13px;line-height:1.45;color:var(--muted);text-align:center;margin:7px 0 2px;min-height:19px}
+.mq3-t b{color:var(--text)}
+.mq3-t i{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 5px 0 0;vertical-align:-1px}
+
 /* ---------- planches anatomiques (modale d'un terme du glossaire) ---------- */
 .anat{display:flex;gap:10px;justify-content:center;margin:2px 0 6px}
 /* la planche est dessinée pour un fond clair : carte claire aussi en thème sombre */
@@ -876,8 +887,11 @@ const MU_NOMS = {brachial:'Brachial', 'semi-membraneux':'Semi-membraneux', 'tric
   'vaste-int':'Vaste intermédiaire', fibulaires:'Fibulaires', 'ext-orteils':'Extenseurs des orteils', 'flech-orteils':'Tibial postérieur et fléchisseurs des orteils', 'lig-inguinal':'Ligament inguinal',
   crane:'Crâne', cervicales:'Vertèbres cervicales', thoraciques:'Vertèbres thoraciques', lombaires:'Vertèbres lombaires', disques:'Disques intervertébraux', sternum:'Sternum', sacrum:'Sacrum', cotes:'Côtes',
   cartilages:'Cartilages des côtes', clavicule:'Clavicule', humerus:'Humérus', radius:'Radius', ulna:'Ulna', main:'Os de la main', bassin:'Os coxal', femur:'Fémur', rotule:'Rotule', tibia:'Tibia', fibula:'Fibula', pied:'Os du pied'};
-const MU_GROUPE = /^(Adducteurs|Coiffe|Extenseurs|Fessiers|Fléchisseurs|Ischio|Quadriceps|Triceps sural|Vastes)/;
-/* « modele » : muscles présents seulement sur le modèle 3D, donc sans question « Quel est ce muscle ? » */
+const MU_GROUPE = /^(Adducteurs|Coiffe|Extenseurs|Fessiers|Fibulaires|Fléchisseurs|Ischio|Quadriceps|Tibial postérieur et|Triceps sural|Vastes)/;
+/* parties que seul le modèle 3D montre, à allumer avec le groupe auquel elles appartiennent */
+const MU_PLUS = {'Triceps brachial':['triceps-med'], Quadriceps:['vaste-int'], Vastes:['vaste-int'], 'Extenseurs du genou':['vaste-int'], Fessiers:['petit-fessier']};
+const ids3 = g => WEBGL && MU_PLUS[g.terme] ? g.visuel.ids.concat(MU_PLUS[g.terme]) : g.visuel.ids;
+/* « modele » : muscles présents seulement sur le modèle 3D (sans WebGL, ils n'apparaissent pas) */
 function muEntrees(){
   return GL.filter(g=>g.visuel && (g.visuel.planche==='muscles' || (WEBGL && g.visuel.planche==='modele')) && !/^(Exercice|Omoplate)/.test(g.terme))
     .sort((a,b)=>a.terme.localeCompare(b.terme,'fr'));
@@ -899,25 +913,42 @@ function muDeZone(id){
 /* fiches où le terme (ou une de ses formes) apparaît, dans l'ordre du parcours */
 function fichesAvec(g){
   const rx = new RegExp('(^|[^\\p{L}\\p{N}_-])('+[g.terme].concat(g.alias||[]).map(esr).join('|')+')(?![\\p{L}\\p{N}_-])','iu');
-  return ordre().filter(f=>(!g.blocs || !g.blocs.length || g.blocs.indexOf(blocNum(f.bloc))>=0) && rx.test(f.texte||f.md||''));
+  const net = g.terme==='Brachial' ? t=>t.replace(/ceps brachial/gi,'ceps') : t=>t;   // ni le biceps, ni le triceps
+  return ordre().filter(f=>(!g.blocs || !g.blocs.length || g.blocs.indexOf(blocNum(f.bloc))>=0) && rx.test(net(f.texte||f.md||'')));
 }
 
-/* Questions « quel est ce muscle ? » : une par muscle ou groupe de la planche ; elle s'ouvre
-   quand la première fiche qui emploie le nom est terminée. Les groupes fonctionnels
+/* Questions d'anatomie : une par muscle, groupe de muscles ou os (« Quel est ce muscle ? »,
+   « Quel est cet os ? »), sur le modèle 3D, ou sur la planche 2D sans WebGL. Une question s'ouvre
+   quand la première fiche qui emploie le nom est terminée ; pour un muscle qu'aucune fiche ne
+   nomme, MU_FICHE donne la fiche qui traite de sa région. Les groupes fonctionnels de la planche
    (fléchisseurs, extenseurs) sont exclus : le dessin seul ne les distingue pas du groupe
    anatomique qui porte les mêmes muscles. Les options sont tirées dans muscleQ(). */
+const MU_FICHE = {
+  'Triceps, chef long':'BIO-007', 'Triceps, chef latéral':'BIO-007', 'Triceps, chef médial':'BIO-007', Brachial:'BIO-003',
+  'Semi-membraneux':'BIO-007', 'Vaste intermédiaire':'BIO-007',
+  Fibulaires:'BIO-005', 'Extenseurs des orteils':'BIO-005', 'Tibial postérieur et fléchisseurs des orteils':'BIO-005',
+  'Ilio-psoas':'BIO-013', 'Petit fessier':'BIO-013', 'Tenseur du fascia lata':'BIO-013', 'Bandelette ilio-tibiale':'BIO-013',
+  'Carré des lombes':'BIO-018', 'Oblique externe':'BIO-018', 'Oblique interne':'BIO-018', "Transverse de l'abdomen":'BIO-018',
+  'Fléchisseurs du poignet et des doigts':'BIO-018', 'Extenseurs du poignet et des doigts':'BIO-018', 'Fléchisseurs profonds des doigts':'BIO-018',
+  'Grand rond':'BIO-019', 'Petit pectoral':'BIO-019', 'Rhomboïdes':'BIO-019', "Élévateur de l'omoplate":'BIO-019', 'Coraco-brachial':'BIO-019',
+  'Trapèze supérieur':'BIO-019', 'Trapèze moyen':'BIO-019', 'Sterno-cléido-mastoïdien':'PHY-013'};
+/* os interrogés : ceux qu'un préparateur nomme. Crâne, main, pied, disques et cartilages : trop évidents ou hors sujet. */
+const OS_QUESTIONS = ['clavicule','omoplate','humerus','radius','ulna','sternum','cotes','cervicales','thoraciques','lombaires','sacrum','bassin','femur','rotule','tibia','fibula'];
+const estOsQ = g => g.visuel.ids.length===1 && OS_QUESTIONS.includes(g.visuel.ids[0]);
+const estMuscleQ = g => !(g.visuel.planche==='muscles' && /^(Fléchisseurs|Extenseurs)/.test(g.terme));
 function cartesMuscles(){
   D.mus = [];
   const vus = new Set();
-  muEntrees().filter(g=>g.visuel.planche==='muscles').forEach(g=>{
-    if(/^(Fléchisseurs|Extenseurs)/.test(g.terme)) return;
+  const ajoute = (g, os) => {
     const cle = g.visuel.ids.slice().sort().join('+');
     if(vus.has(cle)) return; vus.add(cle);
-    const fs = fichesAvec(g);
-    if(!fs.length) return;
-    const slug = g.terme.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
-    D.mus.push({id:'VIS-'+slug, terme:g.terme, def:g.def, visuel:g.visuel, fiche:fs[0].id, groupe:MU_GROUPE.test(g.terme)});
-  });
+    const f = fichesAvec(g)[0] || byId(D.fiches, MU_FICHE[g.terme]);
+    if(!f) return;
+    const slug = g.terme.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+    D.mus.push({id:(os?'VIS-os-':'VIS-')+slug, terme:g.terme, en:g.en, def:g.def, visuel:g.visuel, ids:ids3(g), fiche:f.id, os, groupe:!os && MU_GROUPE.test(g.terme)});
+  };
+  muEntrees().filter(estMuscleQ).forEach(g=>ajoute(g, false));
+  if(WEBGL) osEntrees().filter(estOsQ).forEach(g=>ajoute(g, true));
 }
 
 /* ---------------------------------------------------------------- page « Carte des muscles » */
@@ -945,8 +976,8 @@ function muCouche(ids, voulue){
   if(ids.every(i=>T[i]==='os'||T[i]==='ca')) return 'os';
   return voulue==='surface' && ids.filter(i=>T[i]==='mp').length*2>=ids.length ? 'profond' : voulue;
 }
-function muPieces(ids){
-  const P = {}, T = {}, C = muCouche(ids, MU3_C); ANAT3D.parts.forEach(p=>T[p.n]=p.t);
+function muPieces(ids, voulue){
+  const P = {}, T = {}, C = muCouche(ids, voulue || MU3_C); ANAT3D.parts.forEach(p=>T[p.n]=p.t);
   const os = ids.length && ids.every(i=>T[i]==='os'||T[i]==='ca');
   ANAT3D.parts.forEach(p=>{
     const m = p.t==='mu'||p.t==='mp', sel = ids.includes(p.n);
@@ -1018,7 +1049,7 @@ function muSel(arg){
     return {g:null, nom:MU_NOMS[id] || (g ? g.terme : id), ids:[id], zone:id};
   }
   const g = GL.find(x=>x.terme===arg);
-  return g && g.visuel ? {g, ids:g.visuel.ids} : null;
+  return g && g.visuel ? {g, ids:ids3(g)} : null;
 }
 function vMuscles(){
   const pl = (D.planches||{}).muscles;
@@ -1053,8 +1084,8 @@ function vMuscles(){
     }
     const chips = l => l.map(x=>'<button class="tag mu-chip" data-mu="'+esc(x.terme)+'">'+esc(x.terme)+'</button>').join(' ');
     const set = new Set(s.ids), E = muEntrees().concat(osEntrees()).filter(x=>!g || x.terme!==g.terme);
-    const dans = E.filter(x=>s.ids.every(i=>x.visuel.ids.includes(i)) && x.visuel.ids.length>s.ids.length);
-    const comprend = E.filter(x=>x.visuel.ids.every(i=>set.has(i)) && x.visuel.ids.length<s.ids.length);
+    const dans = E.filter(x=>s.ids.every(i=>ids3(x).includes(i)) && ids3(x).length>s.ids.length);
+    const comprend = E.filter(x=>ids3(x).every(i=>set.has(i)) && ids3(x).length<s.ids.length);
     if(dans.length) h += '<div class="mu-l"><span class="lbl">Fait partie de</span> '+chips(dans)+'</div>';
     if(comprend.length) h += '<div class="mu-l"><span class="lbl">Comprend</span> '+chips(comprend)+'</div>';
     if(g){
@@ -1690,7 +1721,7 @@ function tick(){
 /* ============================================================ révision espacée (QCM)
 
    Depuis le 2026-11-28, la révision espacée porte sur les QCM (format de l'examen) et sur
-   les questions visuelles « Quel est ce muscle ? », à la place des cartes question-réponse.
+   les questions d'anatomie (muscles et os), à la place des cartes question-réponse.
    Un QCM s'ouvre quand sa fiche (et les fiches de son renvoi) est terminée ; sa première
    présentation est la consolidation de fin de fiche. Bonne réponse = « trouvé » (2 séances,
    puis × ef) ; mauvaise = revient en fin de session puis à la séance suivante.
@@ -1708,7 +1739,7 @@ function itemQ(id, st){
 }
 function qItemHtml(q, perm, rep, fn){
   let h = '<div class="qtxt">'+inline(q.enonce)+'</div>';
-  if(q.visuel) h += '<div class="qvis">'+anatHtml(q.visuel,'carte')+'</div>';
+  if(q.visuel) h += '<div class="qvis">'+(WEBGL ? '<div id="mq3-ici"></div>' : anatHtml(q.visuel,'carte'))+'</div>';
   perm.forEach((L,i)=>{
     let cls = 'opt';
     if(rep!==undefined){ if(L===q.reponse) cls+=' good'; else if(L===rep) cls+=' bad'; }
@@ -1726,12 +1757,85 @@ function enregistrer(q, ok){
   }
   if(q.visuel || enRevision(q)) noter(q.id, ok ? 5 : 0);
 }
-/* ---- questions « Quel est ce muscle ? »
-   Distracteurs choisis sur la planche : des muscles voisins, pour que la question ne se
-   règle pas en un coup d'œil. Tant que la question n'a pas été réussie deux fois : un
-   voisin proche et un muscle plus éloigné (éliminable). Ensuite : deux voisins proches.
-   Jamais un distracteur qui recouvre la bonne réponse (« Quadriceps » pour « Vaste latéral »),
-   et un groupe a pour distracteurs des groupes, un muscle des muscles. */
+/* ---- questions d'anatomie : le modèle 3D dans la question
+   Un seul canevas, repris d'une question à l'autre. La partie demandée est en couleur, le reste en
+   gris ; pour un muscle profond, les muscles de surface sont retirés. Après une erreur, la partie
+   choisie s'allume aussi, en bleu ; toucher une partie donne alors son nom. */
+let MQ3 = null;
+const Q3_VUE = {omoplate:[160,8], sacrum:[172,4], cervicales:[130,4], thoraciques:[150,4], lombaires:[150,4], cotes:[32,4], ulna:[-160,4], radius:[14,4],
+  fibula:[60,4], bassin:[24,4], clavicule:[10,16], transverse:[-40,4], 'moyen-fessier':[112,8], tfl:[42,4], gracile:[-75,4], 'semi-membraneux':[-125,4]};
+const Q3_UN = ['gracile','semi-membraneux'];   // face interne de la cuisse : une seule jambe, l'autre la cacherait
+const Q3_FAUX = '#3f7fc4', Q3_JUSTE = '#d4574b', Q3_OS = '#e0a04a';
+function visuelQ(q, rep){
+  const ici = document.getElementById('mq3-ici');
+  if(!ici){ anatCadre(main, false, 1.6); return; }
+  const ids = q.ids || q.visuel.ids, fini = rep!==undefined;
+  const faux = fini && rep!==q.reponse && q.opIds ? q.opIds[rep] : null;
+  if(!MQ3){
+    const d = document.createElement('div');
+    d.innerHTML = '<div id="mq3"><canvas tabindex="0" role="img" aria-label="Partie du corps à nommer, sur un modèle 3D"></canvas><div class="mu3-w">Chargement du modèle 3D…</div>'+
+      '<div class="mq3-b"><button data-q="tour" aria-label="Voir l\'autre côté" title="Voir l\'autre côté">↻</button><button data-q="corps" aria-pressed="false" aria-label="Voir le corps entier" title="Voir le corps entier">⤢</button></div></div>'+
+      '<p class="mq3-t" aria-live="polite"></p><div class="anat-cr">Modèle : BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japon, simplifié</div>';
+    MQ3 = {d, v:null, cle:null, entier:false};
+    d.addEventListener('click', e=>{
+      const b = e.target.closest('[data-q]'); if(!b || !MQ3.v) return;
+      const et = MQ3.v.etat;
+      if(b.dataset.q==='tour') MQ3.v.aller([et.yaw+180, 4], null);
+      else { MQ3.entier = !MQ3.entier; b.setAttribute('aria-pressed', MQ3.entier);
+        if(MQ3.entier) MQ3.v.aller([et.yaw,4], {c:[0,82,0], d:520}); else MQ3.v.aller([et.yaw,4], MQ3.cadre); }
+    });
+  }
+  const M = MQ3, cle = q.id+'|'+q.tirage, nouvelle = M.cle!==cle;
+  ici.appendChild(M.d);
+  M.fini = fini;
+  const leg = M.d.querySelector('.mq3-t');
+  charge3D().then(()=>{
+    if(!M.d.isConnected) return;
+    const T = {}; ANAT3D.parts.forEach(p=>T[p.n]=p.t);
+    const os = ids.every(i=>T[i]==='os'), profond = !os && muCouche(ids,'surface')==='profond';
+    /* réponse fausse, plus profonde que la bonne : on retire la surface pour la voir */
+    const P = muPieces(ids, faux && !os && faux.every(n=>T[n]==='mp') ? 'profond' : 'surface');
+    if(faux) faux.filter(n=>!ids.includes(n)).forEach(n=>P[n] = {c:Q3_FAUX, o: profond && T[n]==='mu' ? .55 : 1});
+    const rond = c => '<i style="background:'+c+'"></i>', juste = rond(os ? Q3_OS : Q3_JUSTE);
+    M.leg = !fini ? (profond ? 'Muscles de surface retirés · un doigt tourne, deux zooment' : 'Un doigt pour tourner, deux pour zoomer')
+      : (faux ? juste+'<b>'+esc(q.options[q.reponse])+'</b> &nbsp; '+rond(Q3_FAUX)+esc(q.options[rep])+', votre réponse<br>' : '')+'Touchez une partie pour voir son nom.';
+    if(nouvelle || M.etape!==fini) leg.innerHTML = M.leg;
+    /* vue de départ : la partie de face, légèrement tournée au hasard pour ne pas retenir une image */
+    const cadrer = (vue, noms, sec) => {
+      const v = M.v; v.aller(vue, noms, true, 1.45);
+      const et = v.etat; et.dist = et.ref = Math.max(125, Math.min(430, et.dist));      // petites pièces : garder du contexte
+      M.cadre = {c:et.c.slice(), d:et.dist}; v.dem();
+    };
+    const p0 = ANAT3D.parts.find(p=>p.n===ids[0]);
+    const v0 = Q3_VUE[ids[0]] || MU3_VUE[ids[0]] || [p0 && p0.y || 0, 4], vue = [v0[0]+(q.biais||0), v0[1]];
+    if(!M.v){
+      const w = M.d.querySelector('.mu3-w'); if(w) w.remove();
+      const creer = y => { const cv = M.d.querySelector('canvas');
+        M.v = vue3d(cv, {pieces:P, cote:'2', vue:y, cadre:ids, molette:'clic', toucher:n=>{
+          if(!M.fini) return;
+          const s = n && muSel('zone:'+n); leg.innerHTML = s ? '<b>'+esc(s.g ? s.g.terme : s.nom)+'</b>' : M.leg; }});
+        cv.addEventListener('webglcontextlost', ()=>{ const et = M.v ? M.v.etat : null, n = cv.cloneNode(false); cv.replaceWith(n); creer(et ? [et.yaw,et.pit] : [0,4]);
+          if(et && M.v) M.v.pieces(et.pieces); if(M.cadre && M.v) M.v.aller(null, M.cadre, true); }, {once:true});
+      };
+      creer(vue);
+    }
+    if(!M.v) throw Error('WebGL');
+    M.v.pieces(P);
+    if(nouvelle){ M.entier = false; M.d.querySelector('[data-q="corps"]').setAttribute('aria-pressed', false); M.v.etat.cote = Q3_UN.includes(ids[0]) ? 'd' : '2'; cadrer(vue, ids); }
+    else if(faux && M.etape!==fini && !M.entier){ const y = M.v.etat.yaw, x = M.v.etat.pit; cadrer([y,x], ids.concat(faux)); }
+    M.cle = cle; M.etape = fini;
+  }).catch(()=>{ /* pas de modèle : la planche 2D si elle montre la partie */
+    const h = anatHtml(q.visuel,'carte');
+    ici.innerHTML = h || '<p class="mq3-t">Modèle 3D indisponible : il faut du réseau la première fois.</p>';
+    if(h) anatCadre(ici, false, 1.6);
+  });
+}
+/* Distracteurs : des voisins, choisis par la distance entre les centres sur le modèle 3D (sur la
+   planche sans WebGL), pour que la question ne se règle pas en un coup d'œil. Tant qu'elle n'a pas
+   été réussie deux fois : un voisin proche et une partie un peu plus éloignée (4e à 13e rang). Ensuite :
+   deux voisins proches. Jamais un distracteur qui recouvre la bonne réponse (« Quadriceps » pour
+   « Vaste latéral ») ; un groupe a pour distracteurs des groupes, un muscle des muscles, un os
+   des os. */
 const MU_CENTRES = {};
 function muCentre(ids, vue){
   const k = vue+':'+ids.slice().sort().join('+');
@@ -1743,24 +1847,34 @@ function muCentre(ids, vue){
     for(let i=0;i+1<v.length;i+=2){ sx+=v[i]; sy+=v[i+1]; n++; } });
   return MU_CENTRES[k] = n ? [sx/n, sy/n] : null;
 }
+function centre3(ids){
+  const c = ids.map(i=>D.centres3d[i]).filter(Boolean);
+  return c.length ? [0,1,2].map(k=>c.reduce((a,p)=>a+p[k],0)/c.length) : null;
+}
+/* deux noms que le modèle ne permet pas de départager */
+const MU_CONFUS = [['Fléchisseurs du poignet et des doigts','Fléchisseurs profonds des doigts']];
 function muscleQ(m){
-  const vue = muCentre(m.visuel.ids,'face') ? 'face' : 'dos', c0 = muCentre(m.visuel.ids, vue);
-  const recouvre = (a,b) => a.visuel.ids.some(i=>b.visuel.ids.includes(i));
-  const tous = muEntrees().filter(g=>g.visuel.planche==='muscles' && !/^(Fléchisseurs|Extenseurs)/.test(g.terme) && g.terme!==m.terme);
-  const cand = mode => tous.filter(g=>!recouvre(g,m) && (mode || MU_GROUPE.test(g.terme)===m.groupe))
-    .map(g=>{ const c = muCentre(g.visuel.ids, vue); return {g, d: c&&c0 ? Math.hypot(c[0]-c0[0], c[1]-c0[1]) : null}; })
+  const en3d = WEBGL && !!D.centres3d;
+  const vue = en3d ? '' : muCentre(m.visuel.ids,'face') ? 'face' : 'dos';
+  const centre = en3d ? g=>centre3(ids3(g)) : g=>muCentre(g.visuel.ids, vue);
+  const c0 = centre(m);
+  const recouvre = (a,b) => ids3(a).some(i=>ids3(b).includes(i)) || MU_CONFUS.some(p=>p.includes(a.terme) && p.includes(b.terme));
+  const tous = (m.os ? osEntrees().filter(estOsQ) : muEntrees().filter(estMuscleQ)).filter(g=>g.terme!==m.terme);
+  const cand = mode => tous.filter(g=>!recouvre(g,m) && (mode || m.os || MU_GROUPE.test(g.terme)===m.groupe))
+    .map(g=>{ const c = centre(g); return {g, d: c&&c0 ? Math.hypot(...c.map((x,i)=>x-c0[i])) : null}; })
     .filter(o=>o.d!==null).sort((a,b)=>a.d-b.d);
   let pool = cand(false); if(pool.length<4) pool = cand(true);
   const pick = arr => arr[Math.floor(Math.random()*arr.length)];
   const s = P.cards[m.id], fort = s && s.n>=2;
   const d1 = pick(pool.slice(0,3));
   const reste = pool.filter(o=>o!==d1 && !recouvre(o.g,d1.g));
-  const d2 = fort ? pick(reste.slice(0,3)) : pick(reste.slice(Math.floor(reste.length/2)));
-  const noms = melange([m.terme, d1.g.terme, d2.g.terme]);
-  const options = {}; noms.forEach((t,i)=>options[LETTRES[i]] = t);
-  return {id:m.id, fiche:m.fiche, niveau:'Anatomie', visuel:m.visuel,
-    enonce: m.groupe ? 'Quel est ce groupe de muscles ?' : 'Quel est ce muscle, ou cette partie de muscle ?',
-    options, reponse: LETTRES[noms.indexOf(m.terme)], justif:{}, def:'**'+m.terme+'** — '+m.def};
+  const d2 = fort ? pick(reste.slice(0,3)) : pick(reste.slice(3, m.groupe ? 8 : 13));
+  const choix = melange([m, d1.g, d2.g]);
+  const options = {}, opIds = {}; choix.forEach((g,i)=>{ options[LETTRES[i]] = g.terme; opIds[LETTRES[i]] = ids3(g); });
+  return {id:m.id, fiche:m.fiche, niveau:'Anatomie', visuel:m.visuel, ids:ids3(m), opIds,
+    tirage:Math.random().toString(36).slice(2,8), biais:Math.round(Math.random()*24-12),
+    enonce: m.os ? 'Quel est cet os, ou ce groupe d\'os ?' : m.groupe ? 'Quel est ce groupe de muscles ?' : 'Quel est ce muscle, ou cette partie de muscle ?',
+    options, reponse: LETTRES[choix.indexOf(m)], justif:{}, def:'**'+m.terme+'**'+(m.en ? ' (*'+m.en+'*)' : '')+' — '+m.def};
 }
 
 let R = null;
@@ -1770,7 +1884,7 @@ function vRev(){
   const vues = ouv.filter(c=>P.cards[c.id]).length;
   let h = '<h2 class="page">Révision espacée</h2>'+
     '<p class="lede">Les QCM des fiches terminées que l\'examen interroge, et tous ceux que vous avez ratés, reviennent à intervalles croissants, avec les questions '+
-    '« Quel est ce muscle ? ». Les délais se comptent en séances (un jour où l\'on révise), pas en jours : '+
+    'd\'anatomie sur le modèle 3D (muscles et os). Les délais se comptent en séances (un jour où l\'on révise), pas en jours : '+
     'une question ratée revient en fin de session puis à la séance suivante ; une question réussie revient '+
     'de plus en plus loin. L\'ordre des réponses change à chaque passage. La progression est stockée dans ce '+
     'navigateur — utilisez le bouton <em>Exporter</em> pour la sauvegarder.</p>';
@@ -1812,7 +1926,7 @@ function renderR(){
     '<span class="kbd">A</span> <span class="kbd">B</span> <span class="kbd">C</span> pour répondre · '+
     '<span class="kbd">Entrée</span> pour avancer</p>';
   main.innerHTML = h;
-  if(q.visuel) anatCadre(main, false, 1.6);
+  if(q.visuel) visuelQ(q, R.rep);
 }
 function repR(i){
   const id = R.list[R.i], q = itemQ(id, R);
@@ -2004,6 +2118,7 @@ function ficheDuJour(){
    - Une part des places (40 %, au moins 2) est réservée aux cartes jamais vues, tirées
      à tour de rôle dans chaque bloc : sans ce quota, les révisions du premier bloc lu
      occupaient toutes les places et les cartes des fiches suivantes n'entraient jamais.
+   - Trois questions d'anatomie neuves au plus pour vingt.
    - Trois places sur vingt vont aux questions de contrôle : acquises, mais pas revues depuis
      quatre mois.
    - Le paquet est mélangé, en évitant deux cartes de la même fiche à la suite. */
@@ -2013,7 +2128,9 @@ function cartesEchauffement(max){
   const echue = x => (x.visuel || enRevision(x)) && P.cards[x.id] && ech(x)<=cur;
   const vues = melange(ouv.filter(echue)).sort((a,b)=>ech(a)-ech(b));
   const ctrl = melange(ouv.filter(x=>!echue(x) && ancienne(x)));
-  const neuves = tourniquet(ouv.filter(x=>!P.cards[x.id] && !ancienne(x)));
+  /* pas plus de 15 % de questions d'anatomie neuves par séance (3 sur 20), pour étaler les nouvelles */
+  let nA = 0; const maxA = Math.ceil(max*0.15);
+  const neuves = tourniquet(ouv.filter(x=>!P.cards[x.id] && !ancienne(x))).filter(x=>!x.visuel || ++nA<=maxA);
   let nN = Math.min(neuves.length, Math.max(2, Math.ceil(max*0.4)));
   let nC = Math.min(ctrl.length, Math.ceil(max*0.15));
   const nV = Math.min(vues.length, max-nN-nC);
@@ -2135,7 +2252,7 @@ function vSeance(){
   else h += seFin(S);
   main.innerHTML = h + '</div>';
   if(S && S.phase==='lecture'){ const f = byId(D.fiches,S.fiche); glossify(main.querySelector('.md'), f ? blocNum(f.bloc) : null); }
-  if(S && S.phase==='cartes') anatCadre(main, false, 1.6);
+  if(S && S.phase==='cartes'){ const q = itemQ(S.cartes[S.ci]||'', S); if(q && q.visuel) visuelQ(q, S.rep); }
 }
 
 function seAccueil(){
